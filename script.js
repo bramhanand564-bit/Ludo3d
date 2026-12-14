@@ -54,11 +54,70 @@ async function setupAccessibility(){const bridge=window.Capacitor&&window.Capaci
 
 function renderHomeTask(){const card=document.getElementById("home-task-card"),t=tasks[0];if(!t){card.innerHTML='<div class="task-icon">✦</div><div class="task-info"><strong>No task running</strong><p>Start a quick action to see NAX work.</p></div><span class="status-tag idle">IDLE</span>';return}const running=t.state==="running";card.innerHTML='<div class="task-icon">'+(running?"◌":"✓")+'</div><div class="task-info"><strong>'+t.name+'</strong><p>'+(running?"NAX is processing this demo task…":"Demo task completed.")+'</p></div><span class="status-tag '+(running?"running":"idle")+'">'+(running?"RUNNING":"DONE")+'</span>'}
 function renderTasks(){const list=document.getElementById("task-list");document.getElementById("task-count").textContent=String(tasks.length);document.getElementById("task-active").textContent=String(tasks.filter(function(t){return t.state==="running"}).length);if(!tasks.length){list.innerHTML='<div class="empty-state"><span>✦</span><strong>Nothing here yet</strong><p>Your tasks will appear here.</p></div>';renderHomeTask();return}list.innerHTML=tasks.map(function(t){return '<article class="task-list-card"><div class="task-list-head"><strong>'+t.name+'</strong><small>'+(t.state==="running"?"IN PROGRESS":"COMPLETE")+'</small></div><div class="progress-track"><div class="progress-fill" style="width:'+t.progress+'%"></div></div><p>'+t.detail+'</p></article>'}).join("");renderHomeTask()}
+async function requestPhonePlan(){
+  const goal=window.prompt("What should NAX do on your Android phone?");
+  if(!goal || goal.trim().length<3) return;
+  const base=backendUrl();
+  const bridge=nativeBridge();
+  if(!base){addBubble("Connect the secure NAX backend in More before planning phone actions.","bot");return}
+  if(!bridge){info("Android phone control","Install the native Android APK and enable NAX AI Accessibility before running approved device actions.");return}
+  navigate("chat");
+  addBubble("Phone task request: "+goal.trim(),"user");
+  mood("thinking","planning");
+  try{
+    const response=await fetch(base+"/api/v1/phone/plan",{
+      method:"POST",
+      headers:{"Content-Type":"application/json","Accept":"application/json"},
+      body:JSON.stringify({goal:goal.trim()})
+    });
+    const data=await response.json().catch(function(){return {}});
+    if(!response.ok) throw new Error(data.error||("Planning failed ("+response.status+")."));
+    const steps=Array.isArray(data.steps)?data.steps:[];
+    if(!steps.length){addBubble("No safe supported action plan was created. Nothing was run.","bot");mood("idle","no safe plan");return}
+    const labels=steps.map(function(step,index){
+      if(step.type==="launch_app") return String(index+1)+". Open "+step.packageName;
+      if(step.type==="read_screen") return String(index+1)+". Read visible screen labels locally";
+      if(step.type==="click_text") return String(index+1)+'. Tap visible label "'+step.text+'"';
+      if(step.type==="press_back") return String(index+1)+". Press Android Back";
+      return String(index+1)+". Unsupported action";
+    });
+    addBubble("Proposed plan: "+data.summary+"\n"+labels.join("\n")+"\nNothing has run yet. Review and approve to continue.","bot");
+    const status=await bridge.getStatus();
+    if(!status.enabled || !status.connected) throw new Error("Enable NAX AI Accessibility in Android Settings first.");
+    const approved=window.confirm("NAX phone plan:\n\n"+data.summary+"\n\n"+labels.join("\n")+"\n\nRun these actions now?");
+    if(!approved){addBubble("Plan cancelled. No device action was run.","bot");mood("happy","ready");return}
+    for(let index=0;index<steps.length;index++){
+      const step=steps[index];
+      if(step.type==="launch_app"){
+        await bridge.launchApp({packageName:step.packageName});
+        addBubble("Opened "+step.packageName,"bot");
+      } else if(step.type==="read_screen"){
+        const screen=await bridge.getVisibleScreenText();
+        addBubble("Visible screen text (shown locally only):\n"+(screen.text||"No readable labels found."),"bot");
+      } else if(step.type==="click_text"){
+        const result=await bridge.clickText({text:step.text});
+        if(!result.accepted) throw new Error('Could not activate visible label "'+step.text+'".');
+        addBubble('Activated visible label "'+step.text+'".',"bot");
+      } else if(step.type==="press_back"){
+        const result=await bridge.pressBack();
+        if(!result.accepted) throw new Error("Android Back action was not accepted.");
+        addBubble("Pressed Android Back.","bot");
+      } else {
+        throw new Error("Unsupported action stopped the plan.");
+      }
+    }
+    addBubble("Approved steps finished. Check the phone to verify the result.","bot");
+    mood("success","steps executed");
+  }catch(error){
+    addBubble("Phone task stopped: "+error.message+"\nNo further steps were run.","bot");
+    mood("idle","task stopped");
+  }
+}
 async function runResearch(){const query=window.prompt("What should NAX research?");if(!query||query.trim().length<3)return;const base=backendUrl();if(!base){navigate("chat");addBubble("Connect the secure NAX backend before starting research.","bot");return}navigate("chat");addBubble("Research: "+query.trim(),"user");mood("thinking","researching");try{const response=await fetch(base+"/api/v1/research",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({query:query.trim()})});const data=await response.json().catch(function(){return {}});if(!response.ok)throw new Error(data.error||("Research failed ("+response.status+")."));const citationText=(data.sources||[]).map(function(source,index){return "["+(index+1)+"] "+source.title+" — "+source.url}).join("\\n");addBubble(data.summary+"\\n\\nSources\\n"+citationText,"bot");mood("happy","research complete")}catch(error){addBubble("Research could not be completed: "+error.message,"bot");mood("idle","research error")}}
 function startTask(name){setForm(taskForms[name]||"classic",false);if(name==="Research"){runResearch();return}navigate("chat");sendChat("Help me with this task: "+name+". First create a plan and list the permissions or approvals needed. Do not claim you performed actions unless they were actually completed.")}
 function info(title,copy){const overlay=document.createElement("div");overlay.className="info-dialog";overlay.innerHTML='<div class="info-box" role="dialog" aria-modal="true"><h3></h3><p></p><button type="button">Close</button></div>';overlay.querySelector("h3").textContent=title;overlay.querySelector("p").textContent=copy;overlay.querySelector("button").addEventListener("click",function(){overlay.remove()});overlay.addEventListener("click",function(e){if(e.target===overlay)overlay.remove()});document.body.appendChild(overlay)}
 function speak(){if(!("speechSynthesis" in window)){toast("Speech output not supported");return}window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance("Hello! I am NAX, your personal AI companion.");u.rate=.92;u.pitch=1.02;u.onstart=function(){mood("speaking","speaking")};u.onend=function(){mood("happy","ready")};window.speechSynthesis.speak(u)}
-document.addEventListener("click",function(event){const b=event.target.closest("[data-action]");if(!b)return;const a=b.dataset.action;if(a==="navigate")navigate(b.dataset.screen);if(a==="morph-open")openMorph();if(a==="modal-close")closeMorph();if(a==="choose-form"){setForm(b.dataset.form,true);mood("happy","ready")}if(a==="theme")setTheme(b.dataset.theme,true);if(a==="quick-task")startTask(b.dataset.task);if(a==="speak")speak();if(a==="chat-suggestion"){navigate("chat");sendChat(b.dataset.text)}if(a==="clear-tasks"){tasks.length=0;renderTasks();toast("Demo history cleared")}if(a==="info")info(b.dataset.title,b.dataset.copy);if(a==="configure-backend")openBackendConfig();if(a==="backend-close")closeBackendConfig();if(a==="backend-save")saveBackendConfig();if(a==="accessibility-setup")setupAccessibility();if(a==="voice-input")startVoiceInput();if(a==="memory-save")saveEncryptedMemory();if(a==="reminder-schedule")scheduleNativeReminder();if(a==="reminder-cancel")cancelNativeReminder(b.dataset.reminderId);if(a==="memory-refresh")refreshMemories();if(a==="memory-delete")deleteEncryptedMemory(b.dataset.memoryId);if(a==="read-screen")readVisibleScreen()});
+document.addEventListener("click",function(event){const b=event.target.closest("[data-action]");if(!b)return;const a=b.dataset.action;if(a==="navigate")navigate(b.dataset.screen);if(a==="morph-open")openMorph();if(a==="modal-close")closeMorph();if(a==="choose-form"){setForm(b.dataset.form,true);mood("happy","ready")}if(a==="theme")setTheme(b.dataset.theme,true);if(a==="quick-task")startTask(b.dataset.task);if(a==="speak")speak();if(a==="chat-suggestion"){navigate("chat");sendChat(b.dataset.text)}if(a==="clear-tasks"){tasks.length=0;renderTasks();toast("Demo history cleared")}if(a==="info")info(b.dataset.title,b.dataset.copy);if(a==="configure-backend")openBackendConfig();if(a==="backend-close")closeBackendConfig();if(a==="backend-save")saveBackendConfig();if(a==="accessibility-setup")setupAccessibility();if(a==="voice-input")startVoiceInput();if(a==="memory-save")saveEncryptedMemory();if(a==="reminder-schedule")scheduleNativeReminder();if(a==="reminder-cancel")cancelNativeReminder(b.dataset.reminderId);if(a==="memory-refresh")refreshMemories();if(a==="memory-delete")deleteEncryptedMemory(b.dataset.memoryId);if(a==="read-screen")readVisibleScreen();if(a==="phone-plan")requestPhonePlan()});
 document.getElementById("chat-form").addEventListener("submit",function(e){e.preventDefault();sendChat(document.getElementById("chat-input").value)});
 bot.addEventListener("click",openMorph);modal.addEventListener("click",function(e){if(e.target===modal)closeMorph()});backendModal.addEventListener("click",function(e){if(e.target===backendModal)closeBackendConfig()});document.addEventListener("keydown",function(e){if(e.key==="Escape"){closeMorph();closeBackendConfig()}});
 document.getElementById("today-label").textContent=new Intl.DateTimeFormat(undefined,{weekday:"short",month:"short",day:"numeric"}).format(new Date()).toUpperCase();document.getElementById("memory-use-ai").checked=get("nax-memory-ai","false")==="true";document.getElementById("memory-use-ai").addEventListener("change",function(event){put("nax-memory-ai",event.target.checked?"true":"false");toast(event.target.checked?"Saved memory sharing enabled":"Saved memory sharing disabled")});
