@@ -27,6 +27,7 @@ app.use(rateLimit({
   legacyHeaders:false
 }));
 
+const researchSchema=z.object({query:z.string().trim().min(3).max(500)});
 const chatSchema=z.object({
   messages:z.array(z.object({
     role:z.enum(["user","assistant"]),
@@ -80,6 +81,42 @@ app.get("/health",(req,res)=>{
   const config=providerConfiguration();
   res.json({status:"ok",service:"nax-ai-backend",provider:config.provider,providerConfigured:config.configured});
 });
+app.post("/api/v1/research",async(req,res)=>{
+  const parsed=researchSchema.safeParse(req.body);
+  if(!parsed.success) return res.status(400).json({error:"A research query between 3 and 500 characters is required."});
+  if(!process.env.TAVILY_API_KEY) return res.status(503).json({error:"Research search key is not configured on the NAX server."});
+  try{
+    const searchResponse=await fetch("https://api.tavily.com/search",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        api_key:process.env.TAVILY_API_KEY,
+        query:parsed.data.query,
+        search_depth:"basic",
+        max_results:Math.max(3,Math.min(Number(process.env.TAVILY_MAX_RESULTS||5),8)),
+        include_answer:false,
+        include_raw_content:false
+      }),
+      signal:AbortSignal.timeout(30000)
+    });
+    const searchData=await searchResponse.json().catch(()=>({}));
+    if(!searchResponse.ok) return res.status(502).json({error:"Research search provider failed. Check the server's search key."});
+    const sources=(searchData.results||[]).slice(0,8).map(item=>({
+      title:String(item.title||"Untitled source").slice(0,250),
+      url:String(item.url||""),
+      snippet:String(item.content||"").slice(0,1800),
+      score:Number(item.score||0)
+    })).filter(item=>/^https?:\\/\\//i.test(item.url));
+    if(!sources.length) return res.status(404).json({error:"No useful sources were found for this query."});
+    const researchText=sources.map((item,index)=>"SOURCE "+(index+1)+"\\nTitle: "+item.title+"\\nURL: "+item.url+"\\nEvidence: "+item.snippet).join("\\n\\n");
+    const summary=await generateReply([{role:"user",content:"Research this question using only the supplied search evidence: "+parsed.data.query+"\\n\\nClearly separate sourced facts from uncertainty. Do not invent facts. Include source numbers in the text like [1] or [2].\\n\\n"+researchText}], "");
+    return res.json({query:parsed.data.query,summary,sources:sources.map(({title,url,snippet})=>({title,url,snippet}))});
+  }catch(error){
+    const status=Number(error.status)||(error.name==="TimeoutError"?504:502);
+    return res.status(status).json({error:"Research could not be completed. Check provider availability and server configuration."});
+  }
+});
+
 app.post("/api/v1/chat",async(req,res)=>{
   const parsed=chatSchema.safeParse(req.body);
   if(!parsed.success) return res.status(400).json({error:"Invalid chat request.",details:parsed.error.flatten()});
