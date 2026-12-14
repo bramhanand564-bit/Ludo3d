@@ -28,6 +28,21 @@ app.use(rateLimit({
 }));
 
 const researchSchema=z.object({query:z.string().trim().min(3).max(500)});
+const phonePlanSchema=z.object({goal:z.string().trim().min(3).max(700)});
+const allowedAppPackages=new Set([
+  "com.android.chrome",
+  "com.google.android.youtube",
+  "com.whatsapp",
+  "com.google.android.apps.maps",
+  "com.google.android.gm",
+  "com.android.settings"
+]);
+const phoneActionSchema=z.discriminatedUnion("type",[
+  z.object({type:z.literal("launch_app"),packageName:z.string().min(3).max(120)}),
+  z.object({type:z.literal("read_screen")}),
+  z.object({type:z.literal("click_text"),text:z.string().trim().min(2).max(80)}),
+  z.object({type:z.literal("press_back")})
+]);
 const chatSchema=z.object({
   messages:z.array(z.object({
     role:z.enum(["user","assistant"]),
@@ -117,6 +132,44 @@ app.post("/api/v1/research",async(req,res)=>{
   }catch(error){
     const status=Number(error.status)||(error.name==="TimeoutError"?504:502);
     return res.status(status).json({error:"Research could not be completed. Check provider availability and server configuration."});
+  }
+});
+
+app.post("/api/v1/phone/plan",async(req,res)=>{
+  const parsed=phonePlanSchema.safeParse(req.body);
+  if(!parsed.success) return res.status(400).json({error:"A phone task between 3 and 700 characters is required."});
+  try{
+    const prompt=[
+      "Create a safe Android phone action plan for this goal: "+parsed.data.goal,
+      "Return only valid JSON with keys summary and steps.",
+      "Use 1 to 6 steps. Allowed types: launch_app with packageName, read_screen, click_text with text, press_back.",
+      "Allowed app package names: "+Array.from(allowedAppPackages).join(", "),
+      "Never include sending messages, payments, transfers, purchases, deletion, publishing, permission grants, installation or security changes.",
+      "Do not claim the steps have been completed. Return an empty steps array if no safe supported plan exists."
+    ].join("\n");
+    const modelResult=await generateReply([{role:"user",content:prompt}],"");
+    const raw=modelResult.reply.trim();
+    const first=raw.indexOf("{"), last=raw.lastIndexOf("}");
+    if(first<0 || last<=first) return res.status(502).json({error:"AI returned an invalid action plan. Nothing was run."});
+    const plan=z.object({
+      summary:z.string().trim().min(1).max(300),
+      steps:z.array(phoneActionSchema).max(6)
+    }).safeParse(JSON.parse(raw.slice(first,last+1)));
+    if(!plan.success) return res.status(502).json({error:"AI returned unsupported actions. Nothing was run."});
+    for(const step of plan.data.steps){
+      if(step.type==="launch_app" && !allowedAppPackages.has(step.packageName))
+        return res.status(422).json({error:"That app is not in the current NAX launch allowlist."});
+      if(step.type==="click_text"){
+        const lower=step.text.toLowerCase();
+        const blocked=["send","pay","payment","transfer","delete","remove","purchase","buy","confirm","submit","post","publish","allow","accept","install","uninstall","reset"];
+        if(blocked.some(word=>lower.includes(word)))
+          return res.status(422).json({error:"This plan contains a consequential action and will not be auto-executed."});
+      }
+    }
+    return res.json({summary:plan.data.summary,steps:plan.data.steps,requiresApproval:true});
+  }catch(error){
+    const status=Number(error.status)||(error.name==="TimeoutError"?504:502);
+    return res.status(status).json({error:"NAX could not create a safe phone plan. Check the AI provider and retry."});
   }
 });
 
