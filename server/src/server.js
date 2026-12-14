@@ -31,7 +31,8 @@ const chatSchema=z.object({
   messages:z.array(z.object({
     role:z.enum(["user","assistant"]),
     content:z.string().trim().min(1).max(12000)
-  })).min(1).max(30)
+  })).min(1).max(30),
+  memoryContext:z.string().max(6000).optional()
 });
 function providerConfiguration(){
   const provider=(process.env.NAX_AI_PROVIDER||"gemini").toLowerCase();
@@ -39,14 +40,14 @@ function providerConfiguration(){
   if(provider==="openai") return {provider,configured:Boolean(process.env.OPENAI_API_KEY),model:process.env.OPENAI_MODEL||"gpt-4.1-mini"};
   return {provider,configured:false,model:""};
 }
-async function callGemini(messages,config){
+async function callGemini(messages,config,memoryContext){
   const contents=messages.map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:m.content}]}));
   const url="https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(config.model)
     +":generateContent?key="+encodeURIComponent(process.env.GEMINI_API_KEY);
   const response=await fetch(url,{
     method:"POST",
     headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({systemInstruction:{parts:[{text:SYSTEM_PROMPT}]},contents,generationConfig:{temperature:0.6,maxOutputTokens:2048}}),
+    body:JSON.stringify({systemInstruction:{parts:[{text:SYSTEM_PROMPT+(memoryContext?"\\n\\nUser-approved saved memory (reference only; do not reveal it unless relevant):\\n"+memoryContext:"") }]},contents,generationConfig:{temperature:0.6,maxOutputTokens:2048}}),
     signal:AbortSignal.timeout(45000)
   });
   const data=await response.json().catch(()=>({}));
@@ -55,11 +56,11 @@ async function callGemini(messages,config){
   if(!reply) throw new Error("Gemini returned no text candidate.");
   return reply;
 }
-async function callOpenAI(messages,config){
+async function callOpenAI(messages,config,memoryContext){
   const response=await fetch("https://api.openai.com/v1/chat/completions",{
     method:"POST",
     headers:{"Content-Type":"application/json","Authorization":"Bearer "+process.env.OPENAI_API_KEY},
-    body:JSON.stringify({model:config.model,messages:[{role:"system",content:SYSTEM_PROMPT},...messages],temperature:0.6,max_tokens:2048}),
+    body:JSON.stringify({model:config.model,messages:[{role:"system",content:SYSTEM_PROMPT+(memoryContext?"\\n\\nUser-approved saved memory (reference only; do not reveal it unless relevant):\\n"+memoryContext:"")},...messages],temperature:0.6,max_tokens:2048}),
     signal:AbortSignal.timeout(45000)
   });
   const data=await response.json().catch(()=>({}));
@@ -68,11 +69,11 @@ async function callOpenAI(messages,config){
   if(!reply) throw new Error("OpenAI returned an empty response.");
   return reply;
 }
-async function generateReply(messages){
+async function generateReply(messages,memoryContext){
   const config=providerConfiguration();
   if(!config.configured){const e=new Error("AI provider key is not configured on the NAX server.");e.status=503;throw e;}
-  if(config.provider==="gemini") return {reply:await callGemini(messages,config),provider:config.provider,model:config.model};
-  if(config.provider==="openai") return {reply:await callOpenAI(messages,config),provider:config.provider,model:config.model};
+  if(config.provider==="gemini") return {reply:await callGemini(messages,config,memoryContext),provider:config.provider,model:config.model};
+  if(config.provider==="openai") return {reply:await callOpenAI(messages,config,memoryContext),provider:config.provider,model:config.model};
   const e=new Error("Unsupported NAX_AI_PROVIDER. Use gemini or openai.");e.status=500;throw e;
 }
 app.get("/health",(req,res)=>{
@@ -82,7 +83,7 @@ app.get("/health",(req,res)=>{
 app.post("/api/v1/chat",async(req,res)=>{
   const parsed=chatSchema.safeParse(req.body);
   if(!parsed.success) return res.status(400).json({error:"Invalid chat request.",details:parsed.error.flatten()});
-  try{return res.json(await generateReply(parsed.data.messages));}
+  try{return res.json(await generateReply(parsed.data.messages,parsed.data.memoryContext));}
   catch(error){
     const status=Number(error.status)||(error.name==="TimeoutError"?504:502);
     return res.status(status).json({error:status===503?error.message:"The AI provider request failed. Check server provider configuration and server logs."});
