@@ -277,6 +277,36 @@ public class NaxBridgePlugin extends Plugin {
         } catch(Exception error) { call.reject("Could not clear encrypted chat history.",error); }
     }
 
+
+    @PluginMethod public void saveTaskRecord(PluginCall call) {
+        String id=call.getString("id"), payload=call.getString("payload");
+        Long createdAt=call.getLong("createdAt");
+        try {
+            if(memoryDb==null) memoryDb=new NaxMemoryDatabase(getContext());
+            memoryDb.saveTaskRecord(id,payload,createdAt==null?0:createdAt);
+            JSObject result=new JSObject(); result.put("saved",true); result.put("encrypted",true); call.resolve(result);
+        } catch(Exception error) { call.reject("Could not save encrypted task record.",error); }
+    }
+    @PluginMethod public void listTaskRecords(PluginCall call) {
+        try {
+            if(memoryDb==null) memoryDb=new NaxMemoryDatabase(getContext());
+            List<NaxMemoryDatabase.TaskItem> items=memoryDb.listTaskRecords(call.getInt("limit",50));
+            JSArray array=new JSArray();
+            for(NaxMemoryDatabase.TaskItem item:items) {
+                JSObject row=new JSObject(); row.put("id",item.id); row.put("payload",item.payload);
+                row.put("createdAt",item.createdAt); row.put("updatedAt",item.updatedAt); array.put(row);
+            }
+            JSObject result=new JSObject(); result.put("items",array); call.resolve(result);
+        } catch(Exception error) { call.reject("Could not read encrypted task records.",error); }
+    }
+    @PluginMethod public void clearTaskRecords(PluginCall call) {
+        try {
+            if(memoryDb==null) memoryDb=new NaxMemoryDatabase(getContext());
+            memoryDb.clearTaskRecords();
+            JSObject result=new JSObject(); result.put("cleared",true); call.resolve(result);
+        } catch(Exception error) { call.reject("Could not clear encrypted task records.",error); }
+    }
+
     @PluginMethod public void setSecureSecret(PluginCall call) {
         String name=call.getString("name");
         String value=call.getString("value");

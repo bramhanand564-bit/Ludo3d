@@ -7,7 +7,7 @@ NAX AI is being developed as a real Android personal assistant, not a static moc
 - Server-side Gemini/OpenAI provider routing protected by a server-side bearer token. Provider keys stay in backend environment variables.
 - Native Android Capacitor bridge and explicit Accessibility settings handoff.
 - Accessibility foundation for visible non-password UI labels, explicit text-target clicks, explicit coordinate gestures, Back action and app launch.
-- Local encrypted memory records and chat history using SQLite and Android Keystore AES-GCM; saved chat history is capped at the newest 200 messages and can be cleared from Chat.
+- Local encrypted memory, chat history and task history using SQLite and Android Keystore AES-GCM; chat history is capped at the newest 200 messages and task history at the newest 100 records.
 - User-scheduled one-time and periodic reminders (15 minutes minimum interval) using Android WorkManager and a visible notification, subject to Android's battery and notification policy.
 - User-selected TXT, Markdown, CSV, JSON, LOG and XML attachments, read locally and sent only after the user presses Send; files are limited to 128 KB and 8,500 text characters.
 - User-confirmed screen capture through Android Accessibility on Android 11+ and a Gemini/OpenAI-compatible vision endpoint. Screenshots are only captured after an explicit in-app confirmation and are not saved by NAX.
@@ -17,7 +17,7 @@ NAX AI is being developed as a real Android personal assistant, not a static moc
 
 ## Repository structure
 - `index.html`, `style.css`, `script.js`: MorphClassic mobile interface.
-- `native/android`: Android bridge, Accessibility service, encrypted memory and WorkManager reminder worker.
+- `native/android`: Android bridge, Accessibility service, encrypted memory, task/chat history and WorkManager reminder worker.
 - `/api/v1/phone/plan`: constrained action planner; device actions are never executed by the server.
 - `/api/v1/vision/analyze`: explicit screenshot understanding through a configured image-capable provider.
 - `server`: secure provider-routing backend, web research endpoint and constrained phone-action planner.

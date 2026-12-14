@@ -31,13 +31,15 @@ public class NaxMemoryDatabase extends SQLiteOpenHelper {
             this.id=id; this.content=content; this.createdAt=createdAt;
         }
     }
-    public NaxMemoryDatabase(Context context) { super(context, DB_NAME, null, 3); }
+    public NaxMemoryDatabase(Context context) { super(context, DB_NAME, null, 4) }
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE memories (id TEXT PRIMARY KEY, iv BLOB NOT NULL, ciphertext BLOB NOT NULL, created_at INTEGER NOT NULL)");
         db.execSQL("CREATE INDEX memories_created_at_idx ON memories(created_at DESC)");
         db.execSQL("CREATE TABLE chat_history (id TEXT PRIMARY KEY, role TEXT NOT NULL, iv BLOB NOT NULL, ciphertext BLOB NOT NULL, created_at INTEGER NOT NULL)");
         db.execSQL("CREATE INDEX chat_history_created_at_idx ON chat_history(created_at DESC)");
         db.execSQL("CREATE TABLE secure_secrets (name TEXT PRIMARY KEY, iv BLOB NOT NULL, ciphertext BLOB NOT NULL, updated_at INTEGER NOT NULL)");
+        db.execSQL("CREATE TABLE task_records (id TEXT PRIMARY KEY, iv BLOB NOT NULL, ciphertext BLOB NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)");
+        db.execSQL("CREATE INDEX task_records_updated_at_idx ON task_records(updated_at DESC)");
     }
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
         if (oldVersion < 2) {
@@ -46,6 +48,10 @@ public class NaxMemoryDatabase extends SQLiteOpenHelper {
         }
         if (oldVersion < 3) {
             db.execSQL("CREATE TABLE IF NOT EXISTS secure_secrets (name TEXT PRIMARY KEY, iv BLOB NOT NULL, ciphertext BLOB NOT NULL, updated_at INTEGER NOT NULL)");
+        }
+        if (oldVersion < 4) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS task_records (id TEXT PRIMARY KEY, iv BLOB NOT NULL, ciphertext BLOB NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)");
+            db.execSQL("CREATE INDEX IF NOT EXISTS task_records_updated_at_idx ON task_records(updated_at DESC)");
         }
     }
     public synchronized String save(String content) throws Exception {
@@ -75,6 +81,48 @@ public class NaxMemoryDatabase extends SQLiteOpenHelper {
         } finally { c.close(); }
         return result;
     }
+
+    public static final class TaskItem {
+        public final String id, payload;
+        public final long createdAt, updatedAt;
+        TaskItem(String id,String payload,long createdAt,long updatedAt) {
+            this.id=id; this.payload=payload; this.createdAt=createdAt; this.updatedAt=updatedAt;
+        }
+    }
+    public synchronized void saveTaskRecord(String id,String payload,long createdAt) throws Exception {
+        if(id==null || id.trim().isEmpty() || id.length()>100 || payload==null || payload.length()>6000)
+            throw new IllegalArgumentException("Invalid task record.");
+        Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.ENCRYPT_MODE,getKey());
+        byte[] encrypted=cipher.doFinal(payload.getBytes(StandardCharsets.UTF_8));
+        long now=System.currentTimeMillis();
+        ContentValues values=new ContentValues();
+        values.put("id",id); values.put("iv",cipher.getIV()); values.put("ciphertext",encrypted);
+        values.put("created_at",createdAt>0?createdAt:now); values.put("updated_at",now);
+        SQLiteDatabase database=getWritableDatabase();
+        database.insertWithOnConflict("task_records",null,values,SQLiteDatabase.CONFLICT_REPLACE);
+        database.execSQL("DELETE FROM task_records WHERE id NOT IN (SELECT id FROM task_records ORDER BY updated_at DESC LIMIT 100)");
+    }
+    public synchronized List<TaskItem> listTaskRecords(int requestedLimit) throws Exception {
+        int limit=Math.max(1,Math.min(requestedLimit,100));
+        List<TaskItem> result=new ArrayList<>();
+        Cursor cursor=getReadableDatabase().query("task_records",
+            new String[]{"id","iv","ciphertext","created_at","updated_at"},null,null,null,null,
+            "updated_at DESC",String.valueOf(limit));
+        try {
+            while(cursor.moveToNext()) {
+                Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
+                cipher.init(Cipher.DECRYPT_MODE,getKey(),new GCMParameterSpec(128,cursor.getBlob(1)));
+                String payload=new String(cipher.doFinal(cursor.getBlob(2)),StandardCharsets.UTF_8);
+                result.add(new TaskItem(cursor.getString(0),payload,cursor.getLong(3),cursor.getLong(4)));
+            }
+        } finally { cursor.close(); }
+        return result;
+    }
+    public synchronized void clearTaskRecords() {
+        getWritableDatabase().delete("task_records",null,null);
+    }
+
     public synchronized void saveSecret(String name, String value) throws Exception {
         if(name==null || name.trim().isEmpty() || name.length()>80 || value==null || value.length()>4096)
             throw new IllegalArgumentException("Invalid secure secret.");
