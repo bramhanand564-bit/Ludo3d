@@ -4,6 +4,7 @@ import android.Manifest;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Build;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
@@ -22,9 +23,16 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import androidx.work.Data;
+import androidx.work.ExistingWorkPolicy;
+import androidx.work.OneTimeWorkRequest;
+import androidx.work.WorkManager;
 
 @CapacitorPlugin(name = "NaxBridge", permissions = {
-    @Permission(alias = "microphone", strings = { Manifest.permission.RECORD_AUDIO })
+    @Permission(alias = "microphone", strings = { Manifest.permission.RECORD_AUDIO }),
+    @Permission(alias = "notifications", strings = { Manifest.permission.POST_NOTIFICATIONS })
 })
 public class NaxBridgePlugin extends Plugin {
     private NaxMemoryDatabase memoryDb;
@@ -88,6 +96,67 @@ public class NaxBridgePlugin extends Plugin {
                 call.reject("Could not start voice recognition.", error);
             }
         });
+    }
+
+    @PluginMethod public void scheduleReminder(PluginCall call) {
+        String title = call.getString("title");
+        String body = call.getString("body");
+        Integer requestedDelay = call.getInt("delayMinutes");
+        String id = call.getString("id");
+        int delayMinutes = requestedDelay == null ? 1 : requestedDelay;
+        if (title == null || title.trim().isEmpty() || title.length() > 100) {
+            call.reject("Reminder title must contain 1–100 characters."); return;
+        }
+        if (body == null || body.trim().isEmpty() || body.length() > 500) {
+            call.reject("Reminder note must contain 1–500 characters."); return;
+        }
+        if (delayMinutes < 1 || delayMinutes > 43200) {
+            call.reject("Reminder delay must be between 1 minute and 30 days."); return;
+        }
+        String reminderId = id == null || id.trim().isEmpty() ? UUID.randomUUID().toString() : id;
+        if (Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") != PermissionState.GRANTED) {
+            call.getData().put("naxReminderId", reminderId);
+            requestPermissionForAlias("notifications", call, "notificationPermissionResult");
+            return;
+        }
+        enqueueReminder(call, reminderId, title, body, delayMinutes);
+    }
+
+    @PermissionCallback
+    private void notificationPermissionResult(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") != PermissionState.GRANTED) {
+            call.reject("Notification permission is required to show NAX reminders."); return;
+        }
+        String id = call.getData().optString("naxReminderId", UUID.randomUUID().toString());
+        String title = call.getString("title");
+        String body = call.getString("body");
+        Integer delay = call.getInt("delayMinutes");
+        enqueueReminder(call, id, title, body, delay == null ? 1 : delay);
+    }
+
+    private void enqueueReminder(PluginCall call, String id, String title, String body, int delayMinutes) {
+        Data input = new Data.Builder().putString("title", title).putString("body", body).build();
+        OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(NaxReminderWorker.class)
+            .setInitialDelay(delayMinutes, TimeUnit.MINUTES)
+            .setInputData(input)
+            .build();
+        WorkManager.getInstance(getContext()).enqueueUniqueWork(
+            "nax-reminder-" + id, ExistingWorkPolicy.REPLACE, request
+        );
+        JSObject result = new JSObject();
+        result.put("id", id);
+        result.put("scheduled", true);
+        result.put("delayMinutes", delayMinutes);
+        call.resolve(result);
+    }
+
+    @PluginMethod public void cancelReminder(PluginCall call) {
+        String id = call.getString("id");
+        if (id == null || id.trim().isEmpty()) { call.reject("Reminder id is required."); return; }
+        WorkManager.getInstance(getContext()).cancelUniqueWork("nax-reminder-" + id);
+        JSObject result = new JSObject();
+        result.put("cancelled", true);
+        call.resolve(result);
     }
 
     @PluginMethod public void getStatus(PluginCall call) {
