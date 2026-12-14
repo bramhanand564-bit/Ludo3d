@@ -47,7 +47,7 @@ async function callGemini(messages,config,memoryContext){
   const response=await fetch(url,{
     method:"POST",
     headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({systemInstruction:{parts:[{text:SYSTEM_PROMPT+(memoryContext?"\\n\\nUser-approved saved memory (reference only; do not reveal it unless relevant):\\n"+memoryContext:"") }]},contents,generationConfig:{temperature:0.6,maxOutputTokens:2048}}),
+    body:JSON.stringify({systemInstruction:{parts:[{text:SYSTEM_PROMPT+(memoryContext?"\n\nUser-approved saved memory (reference only; do not reveal it unless relevant):\n"+memoryContext:"") }]},contents,generationConfig:{temperature:0.6,maxOutputTokens:2048}}),
     signal:AbortSignal.timeout(45000)
   });
   const data=await response.json().catch(()=>({}));
@@ -60,7 +60,7 @@ async function callOpenAI(messages,config,memoryContext){
   const response=await fetch("https://api.openai.com/v1/chat/completions",{
     method:"POST",
     headers:{"Content-Type":"application/json","Authorization":"Bearer "+process.env.OPENAI_API_KEY},
-    body:JSON.stringify({model:config.model,messages:[{role:"system",content:SYSTEM_PROMPT+(memoryContext?"\\n\\nUser-approved saved memory (reference only; do not reveal it unless relevant):\\n"+memoryContext:"")},...messages],temperature:0.6,max_tokens:2048}),
+    body:JSON.stringify({model:config.model,messages:[{role:"system",content:SYSTEM_PROMPT+(memoryContext?"\n\nUser-approved saved memory (reference only; do not reveal it unless relevant):\n"+memoryContext:"")},...messages],temperature:0.6,max_tokens:2048}),
     signal:AbortSignal.timeout(45000)
   });
   const data=await response.json().catch(()=>({}));
