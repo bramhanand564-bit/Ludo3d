@@ -1,12 +1,21 @@
 package com.naxai.morphclassic;
 
+import android.Manifest;
 import android.content.ComponentName;
+import android.content.Intent;
+import android.os.Bundle;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.provider.Settings;
 import android.text.TextUtils;
 import com.getcapacitor.CapacitorPlugin;
+import com.getcapacitor.PermissionState;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -14,9 +23,73 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import java.util.List;
 
-@CapacitorPlugin(name = "NaxBridge")
+@CapacitorPlugin(name = "NaxBridge", permissions = {
+    @Permission(alias = "microphone", strings = { Manifest.permission.RECORD_AUDIO })
+})
 public class NaxBridgePlugin extends Plugin {
     private NaxMemoryDatabase memoryDb;
+    private SpeechRecognizer activeRecognizer;
+
+    @PluginMethod public void listen(PluginCall call) {
+        if (getPermissionState("microphone") != PermissionState.GRANTED) {
+            requestPermissionForAlias("microphone", call, "microphonePermissionResult");
+            return;
+        }
+        startSpeechRecognition(call);
+    }
+
+    @PermissionCallback
+    private void microphonePermissionResult(PluginCall call) {
+        if (getPermissionState("microphone") == PermissionState.GRANTED) startSpeechRecognition(call);
+        else call.reject("Microphone permission is required for voice input.");
+    }
+
+    private void startSpeechRecognition(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            try {
+                if (!SpeechRecognizer.isRecognitionAvailable(getContext())) {
+                    call.reject("Speech recognition is not available on this Android device.");
+                    return;
+                }
+                if (activeRecognizer != null) {
+                    activeRecognizer.destroy();
+                    activeRecognizer = null;
+                }
+                activeRecognizer = SpeechRecognizer.createSpeechRecognizer(getContext());
+                activeRecognizer.setRecognitionListener(new RecognitionListener() {
+                    @Override public void onReadyForSpeech(Bundle params) { }
+                    @Override public void onBeginningOfSpeech() { }
+                    @Override public void onRmsChanged(float rmsdB) { }
+                    @Override public void onBufferReceived(byte[] buffer) { }
+                    @Override public void onEndOfSpeech() { }
+                    @Override public void onPartialResults(Bundle partialResults) { }
+                    @Override public void onEvent(int eventType, Bundle params) { }
+                    @Override public void onError(int error) {
+                        if (activeRecognizer != null) { activeRecognizer.destroy(); activeRecognizer = null; }
+                        call.reject("Speech recognition failed (code " + error + ").");
+                    }
+                    @Override public void onResults(Bundle results) {
+                        if (activeRecognizer != null) { activeRecognizer.destroy(); activeRecognizer = null; }
+                        java.util.ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                        if (matches == null || matches.isEmpty()) { call.reject("No speech was recognized."); return; }
+                        JSObject response = new JSObject();
+                        response.put("transcript", matches.get(0));
+                        call.resolve(response);
+                    }
+                });
+                Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, call.getString("language", "en-IN"));
+                intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
+                intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+                activeRecognizer.startListening(intent);
+            } catch (Exception error) {
+                if (activeRecognizer != null) { activeRecognizer.destroy(); activeRecognizer = null; }
+                call.reject("Could not start voice recognition.", error);
+            }
+        });
+    }
+
     @PluginMethod public void getStatus(PluginCall call) {
         JSObject result=new JSObject();
         result.put("enabled",isAccessibilityEnabled(getContext()));
