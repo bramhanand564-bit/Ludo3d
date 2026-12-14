@@ -89,24 +89,24 @@
             <span class="status-tag idle">IDLE</span>
           </div>
         </section>
-        <div class="notice-card"><span>ⓘ</span><p>This build is an interactive UI prototype. Live AI providers and Android device-control permissions are not connected yet.</p></div>
+        <div class="notice-card"><span>ⓘ</span><p>Connect the backend and grant Android permissions only for features you choose to use. NAX does not run phone actions silently.</p></div>
       </section>
 
       <section class="screen" id="screen-chat" aria-labelledby="chat-title">
         <div class="page-heading"><p class="eyebrow">TALK TO YOUR ASSISTANT</p><h1 id="chat-title">NAX Chat</h1><p class="muted">Ask, plan, write or think through an idea.</p></div>
         <div class="chat-shell">
-          <div class="chat-status"><span class="mini-bot">N</span><div><strong>NAX MorphClassic</strong><small><i></i> Ready · local demo</small></div><button class="icon-button" data-action="morph-open" type="button" aria-label="Change bot shape">◇</button></div>
+          <div class="chat-status"><span class="mini-bot">N</span><div><strong>NAX MorphClassic</strong><small><i></i> Ready · connect AI in More</small></div><button class="icon-button" data-action="morph-open" type="button" aria-label="Change bot shape">◇</button></div>
           <div class="chat-messages" id="chat-messages" aria-live="polite">
             <div class="chat-row bot-row"><span class="chat-avatar">N</span><div class="bubble bot-bubble">Hey! I'm NAX. Tell me what you'd like to work on. <span class="bubble-time">Just now</span></div></div>
           </div>
           <form class="chat-compose" id="chat-form">
             <input id="chat-input" type="text" autocomplete="off" placeholder="Message NAX..." aria-label="Message NAX">
-            <button class="mic-button" type="button" data-action="speak" aria-label="Speak NAX greeting">◖))</button>
+            <button class="mic-button" type="button" data-action="voice-input" aria-label="Dictate a message">🎙</button>
             <button class="send-button" type="submit" aria-label="Send message">↑</button>
           </form>
         </div>
         <div class="suggestion-row"><button type="button" data-action="chat-suggestion" data-text="Help me make a plan">Make a plan</button><button type="button" data-action="chat-suggestion" data-text="Give me ideas for a project">Give me ideas</button><button type="button" data-action="chat-suggestion" data-text="Summarize this topic">Summarize</button></div>
-        <div class="notice-card"><span>ⓘ</span><p>Chat replies are demo responses until a secure AI provider connection is configured.</p></div>
+        <div class="notice-card"><span>ⓘ</span><p>Connect your secure NAX backend in More to use a live AI model. Voice input requires microphone permission.</p></div>
       </section>
 
       <section class="screen" id="screen-agents" aria-labelledby="agents-title">
@@ -125,7 +125,7 @@
       <section class="screen" id="screen-tasks" aria-labelledby="tasks-title">
         <div class="page-heading"><p class="eyebrow">YOUR WORKSPACE</p><h1 id="tasks-title">Tasks</h1><p class="muted">Track your current and recent activity.</p></div>
         <div class="task-summary"><div><strong id="task-count">0</strong><small>Total tasks</small></div><div><strong id="task-active">0</strong><small>Active</small></div><div><strong>0</strong><small>Connected</small></div></div>
-        <div class="section-heading"><div><p class="eyebrow">ACTIVITY</p><h2>Recent tasks</h2></div><button type="button" class="text-button" data-action="clear-tasks">Clear demo tasks</button></div>
+        <div class="section-heading"><div><p class="eyebrow">ACTIVITY</p><h2>Recent tasks</h2></div><button type="button" class="text-button" data-action="clear-tasks">Clear task history</button></div>
         <div id="task-list" class="task-list"><div class="empty-state"><span>✦</span><strong>Nothing here yet</strong><p>Your tasks will appear here.</p></div></div>
       </section>
 
@@ -145,9 +145,17 @@
             <button class="theme-option" type="button" data-action="theme" data-theme="light"><i class="swatch light"></i><span>Minimal Light</span></button>
           </div>
         </section>
+        <section class="section-block" id="memory-section">
+          <div class="section-heading"><div><p class="eyebrow">ON-DEVICE MEMORY</p><h2>Memory vault</h2></div><button class="text-button" type="button" data-action="memory-refresh">Refresh</button></div>
+          <p class="muted">Save information you choose. The Android build encrypts each memory on this device.</p>
+          <textarea id="memory-input" rows="3" placeholder="Write a fact or note for NAX to remember…"></textarea>
+          <button class="primary-button" type="button" data-action="memory-save">Save encrypted memory</button>
+          <div id="memory-list" class="task-list"><div class="empty-state"><strong>No memories loaded</strong><p>Open this page in the Android app to use the encrypted memory vault.</p></div></div>
+        </section>
         <section class="settings-list">
           <button type="button" class="settings-row" data-action="configure-backend"><span class="settings-icon">✧</span><span><strong>AI model connection</strong><small>Secure NAX backend · Gemini / OpenAI</small></span><b>›</b></button>
           <button type="button" class="settings-row" data-action="accessibility-setup"><span class="settings-icon">▣</span><span><strong>Android phone control</strong><small>Accessibility permission · user-approved actions</small></span><b>›</b></button>
+          <button type="button" class="settings-row" data-action="read-screen"><span class="settings-icon">◉</span><span><strong>Read visible screen</strong><small>Only when you tap · password fields excluded</small></span><b>›</b></button>
           <button type="button" class="settings-row" data-action="info" data-title="Memory and privacy" data-copy="The Android build includes a local encrypted memory record store using SQLite and Android Keystore AES-GCM. Semantic memory, backup, retention controls and export still need to be completed."><span class="settings-icon">◉</span><span><strong>Memory & privacy</strong><small>Local preferences · data controls</small></span><b>›</b></button>
           <button type="button" class="settings-row" data-action="info" data-title="About NAX AI" data-copy="NAX AI MorphClassic is an active Android assistant build. AI backend, native Accessibility bridge and encrypted local memory foundations are being integrated; not all product features are complete yet."><span class="settings-icon">ⓘ</span><span><strong>About NAX AI</strong><small>Version 0.1 · MorphClassic</small></span><b>›</b></button>
         </section>
