@@ -30,7 +30,7 @@ async function startVoiceInput(){const bridge=window.Capacitor&&window.Capacitor
 function nativeBridge(){return window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.NaxBridge?window.Capacitor.Plugins.NaxBridge:null}
 function loadReminders(){try{const value=JSON.parse(get("nax-reminders","[]"));return Array.isArray(value)?value:[]}catch(error){return []}}
 function saveReminders(items){put("nax-reminders",JSON.stringify(items))}
-function renderReminders(){const list=document.getElementById("reminder-list");if(!list)return;const items=loadReminders();list.replaceChildren();if(!items.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No scheduled reminders saved in this app yet.";list.appendChild(empty);return}items.forEach(function(item){const card=document.createElement("article");card.className="task-list-card";const title=document.createElement("strong");title.textContent=item.title;const detail=document.createElement("p");detail.textContent=item.body+" · Due "+new Date(item.dueAt).toLocaleString();const cancel=document.createElement("button");cancel.type="button";cancel.className="text-button";cancel.dataset.action="reminder-cancel";cancel.dataset.reminderId=item.id;cancel.textContent="Cancel reminder";card.append(title,detail,cancel);list.appendChild(card)})}
+function renderReminders(){const list=document.getElementById("reminder-list");if(!list)return;const items=loadReminders();list.replaceChildren();if(!items.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No scheduled reminders saved in this app yet.";list.appendChild(empty);return}items.forEach(function(item){const card=document.createElement("article");card.className="task-list-card";const title=document.createElement("strong");title.textContent=item.title;const detail=document.createElement("p");detail.textContent=item.body+" · Due "+new Date(item.dueAt).toLocaleString()+(item.repeatMinutes>0?" · Repeat: "+(item.repeatMinutes===15?"15 min":item.repeatMinutes===60?"hourly":item.repeatMinutes===1440?"daily":item.repeatMinutes===10080?"weekly":item.repeatMinutes+" min"):" · Once");const cancel=document.createElement("button");cancel.type="button";cancel.className="text-button";cancel.dataset.action="reminder-cancel";cancel.dataset.reminderId=item.id;cancel.textContent="Cancel reminder";card.append(title,detail,cancel);list.appendChild(card)})}
 async function cancelNativeReminder(id){const items=loadReminders(),target=items.find(function(item){return item.id===id});if(!target)return;if(!window.confirm("Cancel this reminder?"))return;const bridge=nativeBridge();if(!bridge)return;try{await bridge.cancelReminder({id:id});saveReminders(items.filter(function(item){return item.id!==id}));renderReminders();toast("Reminder cancelled")}catch(error){toast(error.message||"Could not cancel reminder")}}
 async function scheduleNativeReminder(){
   const bridge=nativeBridge();
@@ -43,8 +43,9 @@ async function scheduleNativeReminder(){
   const status=document.getElementById("reminder-status");
   status.textContent="Requesting Android notification permission and scheduling…";
   try{
-    const result=await bridge.scheduleReminder({title:title,body:body,delayMinutes:delay});
-    const items=loadReminders();items.push({id:result.id,title:title,body:body,dueAt:Date.now()+delay*60000});saveReminders(items);
+    const repeat=Number(document.getElementById("reminder-repeat").value||0);
+    const result=await bridge.scheduleReminder({title:title,body:body,delayMinutes:delay,repeatMinutes:repeat});
+    const items=loadReminders();items.push({id:result.id,title:title,body:body,dueAt:Date.now()+delay*60000,repeatMinutes:repeat});saveReminders(items);
     document.getElementById("reminder-title").value="";document.getElementById("reminder-body").value="";
     status.textContent="Scheduled on this device · "+delay+" minute(s).";
     renderReminders();toast("NAX reminder scheduled");
