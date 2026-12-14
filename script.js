@@ -3,7 +3,7 @@
 const names={classic:"Morph Classic",nano:"Morph Nano",aurora:"Morph Aurora",mecha:"Morph Mecha",pet:"Morph Pet",element:"Morph Element",galaxy:"Morph Galaxy",leaf:"Morph Leaf",shadow:"Morph Shadow",holo:"Morph Holo"};
 const captions={classic:"FRIENDLY DEFAULT",nano:"COMPACT MODE",aurora:"CREATIVE MODE",mecha:"POWER MODE",pet:"COMPANION MODE",element:"DYNAMIC MODE",galaxy:"FOCUS MODE",leaf:"CALM MODE",shadow:"STEALTH MODE",holo:"SCAN MODE"};
 const taskForms={Research:"galaxy","Create content":"aurora","Plan my day":"leaf","Manage files":"nano"};
-const root=document.documentElement,bot=document.getElementById("morph-bot"),modal=document.getElementById("morph-modal"),toastNode=document.getElementById("toast"),chatMessages=document.getElementById("chat-messages"),tasks=[];
+const root=document.documentElement,bot=document.getElementById("morph-bot"),modal=document.getElementById("morph-modal"),backendModal=document.getElementById("backend-modal"),toastNode=document.getElementById("toast"),chatMessages=document.getElementById("chat-messages"),tasks=[],history=[];
 let toastTimer=null;
 function get(key,fallback){try{return localStorage.getItem(key)||fallback}catch(e){return fallback}}
 function put(key,value){try{localStorage.setItem(key,value)}catch(e){}}
