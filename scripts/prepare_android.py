@@ -21,8 +21,9 @@ for activity in app.findall("activity"):
         activity.set(a + "screenOrientation", "portrait")
         activity.set(a + "exported", "true")
 permissions = {p.get(a + "name") for p in root.findall("uses-permission")}
-if "android.permission.INTERNET" not in permissions:
-    ET.SubElement(root, "uses-permission", {a + "name": "android.permission.INTERNET"})
+for permission in ("android.permission.INTERNET", "android.permission.RECORD_AUDIO"):
+    if permission not in permissions:
+        ET.SubElement(root, "uses-permission", {a + "name": permission})
 service = next((s for s in app.findall("service") if s.get(a + "name") == ".NaxAccessibilityService"), None)
 if service is None:
     service = ET.SubElement(app, "service")
