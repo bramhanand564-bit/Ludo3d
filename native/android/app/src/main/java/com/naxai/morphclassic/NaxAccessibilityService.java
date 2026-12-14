@@ -90,6 +90,18 @@ public class NaxAccessibilityService extends AccessibilityService {
         appendNode(root, out);
         return out.toString();
     }
+    public static boolean setFocusedText(String text) {
+        NaxAccessibilityService service = instance;
+        if (service == null || text == null || text.length() > 500) return false;
+        AccessibilityNodeInfo root = service.getRootInActiveWindow();
+        if (root == null) return false;
+        AccessibilityNodeInfo focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        if (focused == null || focused.isPassword() || !focused.isEditable()) return false;
+        Bundle arguments = new Bundle();
+        arguments.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
+        return focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, arguments);
+    }
+
     public static boolean clickText(String requestedText) {
         NaxAccessibilityService service = instance;
         if (service == null || requestedText == null || requestedText.trim().isEmpty()) return false;
