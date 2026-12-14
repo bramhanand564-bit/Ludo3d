@@ -57,8 +57,8 @@ const chatSchema=z.object({
 });
 function providerConfiguration(){
   const provider=(process.env.NAX_AI_PROVIDER||"gemini").toLowerCase();
-  if(provider==="gemini") return {provider,configured:Boolean(process.env.GEMINI_API_KEY),model:process.env.GEMINI_MODEL||"gemini-2.5-flash"};
-  if(provider==="openai") return {provider,configured:Boolean(process.env.OPENAI_API_KEY),model:process.env.OPENAI_MODEL||"gpt-4.1-mini"};
+  if(provider==="gemini") return {provider,configured:Boolean(process.env.GEMINI_API_KEY),model:process.env.GEMINI_MODEL||"gemini-3.8-flash"};
+  if(provider==="openai") return {provider,configured:Boolean(process.env.OPENAI_API_KEY),model:process.env.OPENAI_MODEL||"gpt-6-luna"};
   return {provider,configured:false,model:""};
 }
 async function callGemini(messages,config,memoryContext){
@@ -81,7 +81,7 @@ async function callOpenAI(messages,config,memoryContext){
   const response=await fetch("https://api.openai.com/v1/chat/completions",{
     method:"POST",
     headers:{"Content-Type":"application/json","Authorization":"Bearer "+process.env.OPENAI_API_KEY},
-    body:JSON.stringify({model:config.model,messages:[{role:"system",content:SYSTEM_PROMPT+(memoryContext?"\n\nUser-approved saved memory (reference only; do not reveal it unless relevant):\n"+memoryContext:"")},...messages],temperature:0.6,max_tokens:2048}),
+    body:JSON.stringify({model:config.model,messages:[{role:"system",content:SYSTEM_PROMPT+(memoryContext?"\n\nUser-approved saved memory (reference only; do not reveal it unless relevant):\n"+memoryContext:"")},...messages],temperature:0.6,max_completion_tokens:2048}),
     signal:AbortSignal.timeout(45000)
   });
   const data=await response.json().catch(()=>({}));
@@ -210,7 +210,7 @@ async function generateVisionReply(prompt,imageBase64,mimeType){
             {type:"image_url",image_url:{url:"data:"+mimeType+";base64,"+imageBase64,detail:"high"}}
           ]}
         ],
-        temperature:0.3,max_tokens:1600
+        temperature:0.3,max_completion_tokens:1600
       }),
       signal:AbortSignal.timeout(45000)
     });
