@@ -218,6 +218,15 @@ public class NaxBridgePlugin extends Plugin {
         if(!NaxAccessibilityService.isConnected()) { call.reject("Enable NAX AI Accessibility in Android Settings first."); return; }
         JSObject result=new JSObject(); result.put("text",NaxAccessibilityService.getVisibleText()); call.resolve(result);
     }
+    @PluginMethod public void typeText(PluginCall call) {
+        if(!NaxAccessibilityService.isConnected()) { call.reject("Enable NAX AI Accessibility in Android Settings first."); return; }
+        String text=call.getString("text");
+        if(text==null || text.length()>500) { call.reject("Text must contain up to 500 characters."); return; }
+        JSObject result=new JSObject();
+        result.put("accepted",NaxAccessibilityService.setFocusedText(text));
+        call.resolve(result);
+    }
+
     @PluginMethod public void clickText(PluginCall call) {
         if(!NaxAccessibilityService.isConnected()) { call.reject("Enable NAX AI Accessibility in Android Settings first."); return; }
         String text=call.getString("text");
