@@ -10,6 +10,7 @@ import android.security.keystore.KeyProperties;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import javax.crypto.Cipher;
@@ -89,7 +90,7 @@ public class NaxMemoryDatabase extends SQLiteOpenHelper {
         List<ChatItem> result=new ArrayList<>();
         Cursor cursor=getReadableDatabase().query("chat_history",
             new String[]{"id","role","iv","ciphertext","created_at"},null,null,null,null,
-            "created_at ASC",String.valueOf(limit));
+            "created_at DESC",String.valueOf(limit));
         try {
             while(cursor.moveToNext()) {
                 Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
@@ -98,6 +99,7 @@ public class NaxMemoryDatabase extends SQLiteOpenHelper {
                 result.add(new ChatItem(cursor.getString(0),cursor.getString(1),content,cursor.getLong(4)));
             }
         } finally { cursor.close(); }
+        Collections.reverse(result);
         return result;
     }
 
