@@ -337,3 +337,8 @@ h2 { font-size: 17px; margin-bottom: 0; letter-spacing: -.2px; }
 .memory-ai-opt{display:flex;align-items:flex-start;gap:9px;margin:12px 0;color:var(--muted);font-size:.78rem;line-height:1.45}
 .memory-ai-opt input{margin-top:2px;accent-color:var(--accent)}
 #memory-input{width:100%;box-sizing:border-box;margin:10px 0 12px;padding:13px;border:1px solid var(--line);border-radius:13px;background:var(--panel);color:var(--text);font:inherit;resize:vertical}
+
+#reminder-section>input[type="text"],#reminder-section textarea,#reminder-section input[type="number"]{width:100%;box-sizing:border-box;margin:9px 0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);font:inherit}
+#reminder-section textarea{resize:vertical}
+.reminder-delay{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--muted);font-size:.82rem}
+#reminder-section input[type="number"]{max-width:120px}
