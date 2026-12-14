@@ -21,7 +21,7 @@ for activity in app.findall("activity"):
         activity.set(a + "screenOrientation", "portrait")
         activity.set(a + "exported", "true")
 permissions = {p.get(a + "name") for p in root.findall("uses-permission")}
-for permission in ("android.permission.INTERNET", "android.permission.RECORD_AUDIO"):
+for permission in ("android.permission.INTERNET", "android.permission.RECORD_AUDIO", "android.permission.POST_NOTIFICATIONS"):
     if permission not in permissions:
         ET.SubElement(root, "uses-permission", {a + "name": permission})
 service = next((s for s in app.findall("service") if s.get(a + "name") == ".NaxAccessibilityService"), None)
@@ -48,3 +48,16 @@ metadata.set(a + "resource", "@xml/nax_accessibility_service")
 ET.indent(tree, space="  ")
 tree.write(manifest, encoding="utf-8", xml_declaration=True)
 print("Android manifest prepared.")
+
+# WorkManager powers user-scheduled, one-time reminders.
+app_gradle = Path("android/app/build.gradle")
+if not app_gradle.exists():
+    raise SystemExit("Android app Gradle file was not generated.")
+gradle_text = app_gradle.read_text(encoding="utf-8")
+if "androidx.work:work-runtime" not in gradle_text:
+    gradle_text = gradle_text.replace(
+        "dependencies {",
+        'dependencies {\\n    implementation "androidx.work:work-runtime:2.10.0"\\n    implementation "androidx.core:core:1.15.0"',
+        1
+    )
+    app_gradle.write_text(gradle_text, encoding="utf-8")
