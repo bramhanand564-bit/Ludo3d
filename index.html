@@ -162,6 +162,8 @@
           <input id="reminder-title" type="text" maxlength="100" placeholder="Reminder title">
           <textarea id="reminder-body" rows="2" maxlength="500" placeholder="What should NAX remind you about?"></textarea>
           <div class="reminder-delay"><label for="reminder-delay-minutes">Remind me in (minutes)</label><input id="reminder-delay-minutes" type="number" min="1" max="43200" value="30"></div>
+          <label for="reminder-repeat">Repeat</label>
+          <select id="reminder-repeat"><option value="0">Once</option><option value="15">Every 15 minutes</option><option value="60">Every hour</option><option value="1440">Daily</option><option value="10080">Weekly</option></select>
           <button class="primary-button" type="button" data-action="reminder-schedule">Schedule reminder</button>
           <p id="reminder-status" class="muted">Reminders run on this Android device. Android may delay work to save battery.</p>
           <div id="reminder-list" class="task-list"><p class="muted">No scheduled reminders saved in this app yet.</p></div>
