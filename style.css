@@ -342,3 +342,8 @@ h2 { font-size: 17px; margin-bottom: 0; letter-spacing: -.2px; }
 #reminder-section textarea{resize:vertical}
 .reminder-delay{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--muted);font-size:.82rem}
 #reminder-section input[type="number"]{max-width:120px}
+
+#reminder-list{margin-top:12px}
+#reminder-list .task-list-card{display:flex;flex-direction:column;gap:7px}
+#reminder-list .task-list-card p{margin:0}
+#reminder-list .text-button{align-self:flex-start}
