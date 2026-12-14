@@ -103,6 +103,8 @@ public class NaxBridgePlugin extends Plugin {
         Integer requestedDelay = call.getInt("delayMinutes");
         String id = call.getString("id");
         int delayMinutes = requestedDelay == null ? 1 : requestedDelay;
+        Integer requestedRepeat = call.getInt("repeatMinutes");
+        int repeatMinutes = requestedRepeat == null ? 0 : requestedRepeat;
         if (title == null || title.trim().isEmpty() || title.length() > 100) {
             call.reject("Reminder title must contain 1–100 characters."); return;
         }
@@ -112,12 +114,15 @@ public class NaxBridgePlugin extends Plugin {
         if (delayMinutes < 1 || delayMinutes > 43200) {
             call.reject("Reminder delay must be between 1 minute and 30 days."); return;
         }
+        if (repeatMinutes != 0 && (repeatMinutes < 15 || repeatMinutes > 43200)) {
+            call.reject("Repeat interval must be 0 (once) or 15 minutes to 30 days."); return;
+        }
         String reminderId = id == null || id.trim().isEmpty() ? UUID.randomUUID().toString() : id;
         if (Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") != PermissionState.GRANTED) {
             requestPermissionForAlias("notifications", call, "notificationPermissionResult");
             return;
         }
-        enqueueReminder(call, reminderId, title, body, delayMinutes);
+        enqueueReminder(call, reminderId, title, body, delayMinutes, repeatMinutes);
     }
 
     @PermissionCallback
@@ -130,22 +135,30 @@ public class NaxBridgePlugin extends Plugin {
         String title = call.getString("title");
         String body = call.getString("body");
         Integer delay = call.getInt("delayMinutes");
-        enqueueReminder(call, id, title, body, delay == null ? 1 : delay);
+        Integer repeat = call.getInt("repeatMinutes");
+        enqueueReminder(call, id, title, body, delay == null ? 1 : delay, repeat == null ? 0 : repeat);
     }
 
-    private void enqueueReminder(PluginCall call, String id, String title, String body, int delayMinutes) {
+    private void enqueueReminder(PluginCall call, String id, String title, String body, int delayMinutes, int repeatMinutes) {
         Data input = new Data.Builder().putString("title", title).putString("body", body).build();
-        OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(NaxReminderWorker.class)
-            .setInitialDelay(delayMinutes, TimeUnit.MINUTES)
-            .setInputData(input)
-            .build();
-        WorkManager.getInstance(getContext()).enqueueUniqueWork(
-            "nax-reminder-" + id, ExistingWorkPolicy.REPLACE, request
-        );
+        WorkManager manager = WorkManager.getInstance(getContext());
+        if (repeatMinutes > 0) {
+            androidx.work.PeriodicWorkRequest request = new androidx.work.PeriodicWorkRequest.Builder(
+                NaxReminderWorker.class, repeatMinutes, TimeUnit.MINUTES
+            ).setInitialDelay(delayMinutes, TimeUnit.MINUTES).setInputData(input).build();
+            manager.enqueueUniquePeriodicWork("nax-reminder-" + id, ExistingWorkPolicy.REPLACE, request);
+        } else {
+            OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(NaxReminderWorker.class)
+                .setInitialDelay(delayMinutes, TimeUnit.MINUTES)
+                .setInputData(input)
+                .build();
+            manager.enqueueUniqueWork("nax-reminder-" + id, ExistingWorkPolicy.REPLACE, request);
+        }
         JSObject result = new JSObject();
         result.put("id", id);
         result.put("scheduled", true);
         result.put("delayMinutes", delayMinutes);
+        result.put("repeatMinutes", repeatMinutes);
         call.resolve(result);
     }
 
