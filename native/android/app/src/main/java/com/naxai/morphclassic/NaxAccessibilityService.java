@@ -3,6 +3,11 @@ package com.naxai.morphclassic;
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;
 import android.graphics.Path;
+import android.graphics.Bitmap;
+import android.hardware.HardwareBuffer;
+import android.util.Base64;
+import android.view.Display;
+import java.io.ByteArrayOutputStream;
 import android.os.Build;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -32,6 +37,50 @@ public class NaxAccessibilityService extends AccessibilityService {
             .addStroke(new GestureDescription.StrokeDescription(path, 0, 90)).build();
         return service.dispatchGesture(gesture, null, null);
     }
+    public interface ScreenshotCallback {
+        void onSuccess(String jpegBase64);
+        void onFailure(String message);
+    }
+
+    public static void captureScreen(ScreenshotCallback callback) {
+        NaxAccessibilityService service = instance;
+        if (service == null) { callback.onFailure("NAX Accessibility is not connected."); return; }
+        if (Build.VERSION.SDK_INT < 30) { callback.onFailure("Screen capture through Accessibility requires Android 11 or newer."); return; }
+        try {
+            service.takeScreenshot(Display.DEFAULT_DISPLAY, service.getMainExecutor(),
+                new AccessibilityService.TakeScreenshotCallback() {
+                    @Override public void onSuccess(AccessibilityService.ScreenshotResult result) {
+                        HardwareBuffer buffer = result.getHardwareBuffer();
+                        Bitmap wrapped = null;
+                        Bitmap bitmap = null;
+                        try {
+                            wrapped = Bitmap.wrapHardwareBuffer(buffer, result.getColorSpace());
+                            if (wrapped == null) { callback.onFailure("Android could not create a screenshot bitmap."); return; }
+                            bitmap = wrapped.copy(Bitmap.Config.ARGB_8888, false);
+                            if (bitmap == null) { callback.onFailure("Android could not copy the screenshot."); return; }
+                            ByteArrayOutputStream output = new ByteArrayOutputStream();
+                            if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 72, output)) {
+                                callback.onFailure("Could not encode the screenshot."); return;
+                            }
+                            callback.onSuccess(Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP));
+                        } catch (Exception error) {
+                            callback.onFailure("Screen capture failed: " + error.getMessage());
+                        } finally {
+                            if (bitmap != null) bitmap.recycle();
+                            if (wrapped != null) wrapped.recycle();
+                            if (buffer != null) buffer.close();
+                        }
+                    }
+
+                    @Override public void onFailure(int errorCode) {
+                        callback.onFailure("Android screenshot request failed (code " + errorCode + ").");
+                    }
+                });
+        } catch (Exception error) {
+            callback.onFailure("Could not request screenshot: " + error.getMessage());
+        }
+    }
+
     public static String getVisibleText() {
         NaxAccessibilityService service = instance;
         if (service == null) return "";
