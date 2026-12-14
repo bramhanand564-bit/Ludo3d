@@ -8,12 +8,13 @@ NAX AI is being developed as a real Android personal assistant, not a static moc
 - Native Android Capacitor bridge and explicit Accessibility settings handoff.
 - Accessibility foundation for visible non-password UI labels, explicit text-target clicks, explicit coordinate gestures, Back action and app launch.
 - Local encrypted memory record store using SQLite and Android Keystore AES-GCM.
+- User-scheduled one-time reminders using Android WorkManager and a visible notification, subject to Android's battery and notification policy.
 - XML-based Android manifest patching instead of brittle text substitutions.
 - Backend health/schema tests before the Android build in GitHub Actions.
 
 ## Repository structure
 - `index.html`, `style.css`, `script.js`: MorphClassic mobile interface.
-- `native/android`: Android bridge, Accessibility service, encrypted memory.
+- `native/android`: Android bridge, Accessibility service, encrypted memory and WorkManager reminder worker.
 - `server`: secure provider-routing backend.
 - `scripts/prepare_android.py`: Android manifest generation helper.
 - `.github/workflows/build-apk.yml`: backend tests + debug APK build.
@@ -25,7 +26,7 @@ Follow [server/README.md](server/README.md). Deploy the server over HTTPS, set t
 The native APK exposes Android Accessibility integration only after the user enables the service in Android Settings. Password fields are excluded from visible-text reading. No screen content is automatically uploaded and no actions are run automatically by the service. The encrypted memory module stores records locally; semantic retrieval, export/retention controls and encrypted backup are still required.
 
 ## Not yet complete
-This is a substantial implementation foundation, but it is not yet the full A-to-Z product or production-ready. Voice input, real task orchestration and approval UI, browser research, robust automation scheduling, foreground/WorkManager jobs, full multi-agent coordination, user authentication, billing/quotas, monitoring, comprehensive tests and physical-device QA remain to be implemented and verified. The APK should be considered a development build until all of these pass.
+This is a substantial implementation foundation, but it is not yet the full A-to-Z product or production-ready. Voice input, full phone task orchestration and approval UI, richer browser research, recurring automation scheduling, foreground long-running jobs, full multi-agent coordination, user authentication, billing/quotas, monitoring, comprehensive tests and physical-device QA remain to be implemented and verified. The APK should be considered a development build until all of these pass.
 
 ## Build
 GitHub Actions runs backend tests and then assembles a debug APK. Only a successful run with an uploaded artifact counts as a build result.
