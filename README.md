@@ -4,7 +4,7 @@ NAX AI is being developed as a real Android personal assistant, not a static moc
 
 ## Added in this development pass
 - Live chat client that calls a configurable NAX backend. Demo-generated assistant replies have been removed.
-- Server-side Gemini/OpenAI provider routing. Provider keys stay in backend environment variables.
+- Server-side Gemini/OpenAI provider routing protected by a server-side bearer token. Provider keys stay in backend environment variables.
 - Native Android Capacitor bridge and explicit Accessibility settings handoff.
 - Accessibility foundation for visible non-password UI labels, explicit text-target clicks, explicit coordinate gestures, Back action and app launch.
 - Local encrypted memory records and chat history using SQLite and Android Keystore AES-GCM; saved chat history is capped at the newest 200 messages and can be cleared from Chat.
@@ -25,7 +25,7 @@ NAX AI is being developed as a real Android personal assistant, not a static moc
 - `.github/workflows/build-apk.yml`: backend tests + debug APK build.
 
 ## Connect the AI backend
-Follow [server/README.md](server/README.md). Deploy the server over HTTPS, set the relevant provider key in the server environment, then enter the backend URL in NAX AI → More → AI model connection. Never paste provider keys into the APK or commit them to Git.
+Follow [server/README.md](server/README.md). Deploy the server over HTTPS, set a unique `NAX_API_TOKEN` (generate one with `openssl rand -hex 32`) and the relevant provider key in the server environment, then enter both the backend URL and private token in NAX AI → More → AI model connection. The Android app encrypts the token using Android Keystore; browser fallback stores it in local storage. Never paste provider keys into the APK or commit them to Git.
 
 ## Phone control and memory
 The native APK exposes Android Accessibility integration only after the user enables the service in Android Settings. Password fields are excluded from visible-text reading. No screen content is automatically uploaded and no actions are run automatically by the service. The encrypted memory module stores records locally; semantic retrieval, export/retention controls and encrypted backup are still required.
