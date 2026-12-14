@@ -57,7 +57,7 @@ gradle_text = app_gradle.read_text(encoding="utf-8")
 if "androidx.work:work-runtime" not in gradle_text:
     gradle_text = gradle_text.replace(
         "dependencies {",
-        'dependencies {\\n    implementation "androidx.work:work-runtime:2.10.0"\\n    implementation "androidx.core:core:1.15.0"',
+        'dependencies {\n    implementation "androidx.work:work-runtime:2.10.0"\n    implementation "androidx.core:core:1.15.0"',
         1
     )
     app_gradle.write_text(gradle_text, encoding="utf-8")
