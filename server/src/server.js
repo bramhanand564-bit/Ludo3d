@@ -64,6 +64,7 @@ const phoneActionSchema=z.discriminatedUnion("type",[
   z.object({type:z.literal("launch_app"),packageName:z.string().min(3).max(120)}),
   z.object({type:z.literal("read_screen")}),
   z.object({type:z.literal("click_text"),text:z.string().trim().min(2).max(80)}),
+  z.object({type:z.literal("type_text"),text:z.string().max(500)}),
   z.object({type:z.literal("press_back")})
 ]);
 const chatSchema=z.object({
@@ -178,6 +179,7 @@ app.post("/api/v1/phone/plan",async(req,res)=>{
       "Return only valid JSON with keys summary and steps.",
       "Use 1 to 6 steps. Allowed types: launch_app with packageName, read_screen, click_text with text, press_back.",
       "Allowed app package names: "+Array.from(allowedAppPackages).join(", "),
+      "type_text may only enter ordinary, non-sensitive text in a currently focused, non-password input field. Never include passwords, PINs, OTPs, recovery codes, card details, or authentication secrets.",
       "Never include sending messages, payments, transfers, purchases, deletion, publishing, permission grants, installation or security changes.",
       "Do not claim the steps have been completed. Return an empty steps array if no safe supported plan exists."
     ].join("\n");
@@ -199,6 +201,8 @@ app.post("/api/v1/phone/plan",async(req,res)=>{
         if(blocked.some(word=>lower.includes(word)))
           return res.status(422).json({error:"This plan contains a consequential action and will not be auto-executed."});
       }
+      if(step.type==="type_text" && /(password|passcode|pin|otp|one[- ]time code|recovery code|cvv|card number)/i.test(step.text))
+        return res.status(422).json({error:"NAX does not type passwords, codes or payment credentials."});
     }
     return res.json({summary:plan.data.summary,steps:plan.data.steps,requiresApproval:true});
   }catch(error){
