@@ -278,6 +278,24 @@ public class NaxBridgePlugin extends Plugin {
             JSObject result=new JSObject(); result.put("id",memoryDb.save(content)); result.put("encrypted",true); call.resolve(result);
         } catch(Exception error) { call.reject("Could not encrypt and save memory.",error); }
     }
+    @PluginMethod public void searchMemories(PluginCall call) {
+        String query=call.getString("query");
+        if(query==null || query.trim().length()<2 || query.length()>1000) {
+            call.reject("Memory search query must contain 2–1000 characters."); return;
+        }
+        try {
+            if(memoryDb==null) memoryDb=new NaxMemoryDatabase(getContext());
+            List<NaxMemoryDatabase.MemoryItem> items=memoryDb.search(query,call.getInt("limit",8));
+            JSArray array=new JSArray();
+            for(NaxMemoryDatabase.MemoryItem item:items) {
+                JSObject row=new JSObject();
+                row.put("id",item.id); row.put("content",item.content); row.put("createdAt",item.createdAt);
+                array.put(row);
+            }
+            JSObject result=new JSObject(); result.put("items",array); call.resolve(result);
+        } catch(Exception error) { call.reject("Could not search encrypted memory.",error); }
+    }
+
     @PluginMethod public void listMemories(PluginCall call) {
         try {
             if(memoryDb==null) memoryDb=new NaxMemoryDatabase(getContext());
