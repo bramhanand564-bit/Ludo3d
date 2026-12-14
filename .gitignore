@@ -1,0 +1,13 @@
+node_modules/
+server/node_modules/
+.env
+server/.env
+*.jks
+*.keystore
+android/
+www/
+dist/
+build/
+*.apk
+*.aab
+.DS_Store
