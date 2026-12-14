@@ -4,6 +4,7 @@ const helmet=require("helmet");
 const cors=require("cors");
 const {rateLimit}=require("express-rate-limit");
 const {z}=require("zod");
+const crypto=require("crypto");
 
 const app=express();
 const SYSTEM_PROMPT="You are NAX AI, a reliable personal assistant. Be clear, practical and honest. Never claim that you opened an app, tapped the screen, changed a setting, sent a message or completed a task unless a connected tool actually confirmed it. Ask for explicit user approval before any consequential device action. Never ask the user to reveal passwords, one-time codes or private authentication secrets. When a capability is unavailable, say so and offer a safe next step.";
@@ -26,6 +27,23 @@ app.use(rateLimit({
   standardHeaders:"draft-7",
   legacyHeaders:false
 }));
+
+function requireApiToken(req,res,next){
+  const expected=process.env.NAX_API_TOKEN||"";
+  if(expected.length<32){
+    return res.status(503).json({error:"NAX_API_TOKEN is not configured. Set a strong server access token before using the API."});
+  }
+  const header=req.get("authorization")||"";
+  const supplied=header.startsWith("Bearer ")?header.slice(7):"";
+  const expectedHash=crypto.createHash("sha256").update(expected).digest();
+  const suppliedHash=crypto.createHash("sha256").update(supplied).digest();
+  if(!crypto.timingSafeEqual(expectedHash,suppliedHash)){
+    return res.status(401).json({error:"Unauthorized NAX client. Check the server access token."});
+  }
+  return next();
+}
+app.use("/api/v1",requireApiToken);
+app.get("/api/v1/client/check",(req,res)=>res.json({status:"authorized",providerConfigured:providerConfiguration().configured}));
 
 const researchSchema=z.object({query:z.string().trim().min(3).max(500)});
 const visionSchema=z.object({
