@@ -221,6 +221,41 @@ public class NaxBridgePlugin extends Plugin {
     @PluginMethod public void pressBack(PluginCall call) {
         JSObject result=new JSObject(); result.put("accepted",NaxAccessibilityService.performBack()); call.resolve(result);
     }
+    @PluginMethod public void saveConversationMessage(PluginCall call) {
+        String role=call.getString("role");
+        String content=call.getString("content");
+        try {
+            if(memoryDb==null) memoryDb=new NaxMemoryDatabase(getContext());
+            JSObject result=new JSObject();
+            result.put("id",memoryDb.saveChatMessage(role,content));
+            result.put("encrypted",true);
+            call.resolve(result);
+        } catch(Exception error) { call.reject("Could not save encrypted chat history.",error); }
+    }
+
+    @PluginMethod public void listConversationHistory(PluginCall call) {
+        try {
+            if(memoryDb==null) memoryDb=new NaxMemoryDatabase(getContext());
+            List<NaxMemoryDatabase.ChatItem> items=memoryDb.listChatMessages(call.getInt("limit",100));
+            JSArray array=new JSArray();
+            for(NaxMemoryDatabase.ChatItem item:items) {
+                JSObject row=new JSObject();
+                row.put("id",item.id); row.put("role",item.role);
+                row.put("content",item.content); row.put("createdAt",item.createdAt);
+                array.put(row);
+            }
+            JSObject result=new JSObject(); result.put("items",array); call.resolve(result);
+        } catch(Exception error) { call.reject("Could not read encrypted chat history.",error); }
+    }
+
+    @PluginMethod public void clearConversationHistory(PluginCall call) {
+        try {
+            if(memoryDb==null) memoryDb=new NaxMemoryDatabase(getContext());
+            memoryDb.clearChatMessages();
+            JSObject result=new JSObject(); result.put("cleared",true); call.resolve(result);
+        } catch(Exception error) { call.reject("Could not clear encrypted chat history.",error); }
+    }
+
     @PluginMethod public void saveMemory(PluginCall call) {
         String content=call.getString("content");
         if(content==null || content.trim().isEmpty() || content.length()>12000) {
