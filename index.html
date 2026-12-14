@@ -146,10 +146,10 @@
           </div>
         </section>
         <section class="settings-list">
-          <button type="button" class="settings-row" data-action="info" data-title="AI model connection" data-copy="No provider is connected in this prototype. Add a secure backend adapter for Gemini, OpenAI-compatible APIs or local models. Do not place provider secret keys in frontend code."><span class="settings-icon">✧</span><span><strong>AI model connection</strong><small>Cloud API · local model · routing</small></span><b>›</b></button>
-          <button type="button" class="settings-row" data-action="info" data-title="Phone permissions" data-copy="Android Accessibility, overlay, notification and microphone permissions must be implemented and granted explicitly in a native Android app before device-control features can work."><span class="settings-icon">▣</span><span><strong>Phone permissions</strong><small>Accessibility · overlay · notifications</small></span><b>›</b></button>
-          <button type="button" class="settings-row" data-action="info" data-title="Memory and privacy" data-copy="This demo stores only simple UI preferences in this browser. A production memory vault needs explicit controls to view, export and delete saved data."><span class="settings-icon">◉</span><span><strong>Memory & privacy</strong><small>Local preferences · data controls</small></span><b>›</b></button>
-          <button type="button" class="settings-row" data-action="info" data-title="About NAX AI" data-copy="NAX AI MorphClassic is a mobile-first prototype. Current build: interface, navigation, morph gallery and simulated task states."><span class="settings-icon">ⓘ</span><span><strong>About NAX AI</strong><small>Version 0.1 · MorphClassic</small></span><b>›</b></button>
+          <button type="button" class="settings-row" data-action="configure-backend"><span class="settings-icon">✧</span><span><strong>AI model connection</strong><small>Secure NAX backend · Gemini / OpenAI</small></span><b>›</b></button>
+          <button type="button" class="settings-row" data-action="accessibility-setup"><span class="settings-icon">▣</span><span><strong>Android phone control</strong><small>Accessibility permission · user-approved actions</small></span><b>›</b></button>
+          <button type="button" class="settings-row" data-action="info" data-title="Memory and privacy" data-copy="The Android build includes a local encrypted memory record store using SQLite and Android Keystore AES-GCM. Semantic memory, backup, retention controls and export still need to be completed."><span class="settings-icon">◉</span><span><strong>Memory & privacy</strong><small>Local preferences · data controls</small></span><b>›</b></button>
+          <button type="button" class="settings-row" data-action="info" data-title="About NAX AI" data-copy="NAX AI MorphClassic is an active Android assistant build. AI backend, native Accessibility bridge and encrypted local memory foundations are being integrated; not all product features are complete yet."><span class="settings-icon">ⓘ</span><span><strong>About NAX AI</strong><small>Version 0.1 · MorphClassic</small></span><b>›</b></button>
         </section>
       </section>
     </main>
@@ -183,6 +183,15 @@
     </div>
   </div>
 
+  <div class="modal-backdrop hidden" id="backend-modal" role="dialog" aria-modal="true" aria-labelledby="backend-modal-title">
+    <div class="modal-card">
+      <div class="modal-head"><div><p class="eyebrow">SECURE CONNECTION</p><h2 id="backend-modal-title">Connect NAX AI</h2></div><button type="button" class="icon-button" data-action="backend-close" aria-label="Close">×</button></div>
+      <p class="muted modal-intro">Enter your deployed NAX backend URL. Provider API keys stay on the server and must never be pasted into this app.</p>
+      <label for="backend-url-input">Backend URL</label>
+      <input id="backend-url-input" type="url" inputmode="url" placeholder="https://your-nax-server.example.com" autocomplete="url">
+      <div class="modal-foot"><span id="backend-status-label">Not connected</span><button class="primary-button" type="button" data-action="backend-save">Save & test</button></div>
+    </div>
+  </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="script.js"></script>
   <script>
