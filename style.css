@@ -347,3 +347,6 @@ h2 { font-size: 17px; margin-bottom: 0; letter-spacing: -.2px; }
 #reminder-list .task-list-card{display:flex;flex-direction:column;gap:7px}
 #reminder-list .task-list-card p{margin:0}
 #reminder-list .text-button{align-self:flex-start}
+
+.file-status{font-size:.75rem;line-height:1.35;padding:0 10px}
+.chat-compose .mic-button{flex:0 0 auto}
