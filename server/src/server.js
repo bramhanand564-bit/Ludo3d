@@ -76,7 +76,15 @@ const chatSchema=z.object({
 function providerConfiguration(){
   const provider=(process.env.NAX_AI_PROVIDER||"gemini").toLowerCase();
   if(provider==="gemini") return {provider,configured:Boolean(process.env.GEMINI_API_KEY),model:process.env.GEMINI_MODEL||"gemini-3.8-flash"};
-  if(provider==="openai") return {provider,configured:Boolean(process.env.OPENAI_API_KEY),model:process.env.OPENAI_MODEL||"gpt-6-luna"};
+  if(provider==="openai" || provider==="openai-compatible"){
+    const baseUrl=(process.env.OPENAI_BASE_URL||"https://api.openai.com/v1").trim();
+    return {
+      provider,
+      configured:Boolean(baseUrl) && (provider==="openai-compatible" || Boolean(process.env.OPENAI_API_KEY)),
+      model:process.env.OPENAI_MODEL||"gpt-6-luna",
+      baseUrl:baseUrl.replace(/\\/+$/,"")
+    };
+  }
   return {provider,configured:false,model:""};
 }
 async function callGemini(messages,config,memoryContext){
@@ -96,9 +104,11 @@ async function callGemini(messages,config,memoryContext){
   return reply;
 }
 async function callOpenAI(messages,config,memoryContext){
-  const response=await fetch("https://api.openai.com/v1/chat/completions",{
+  const headers={"Content-Type":"application/json"};
+  if(process.env.OPENAI_API_KEY)headers.Authorization="Bearer "+process.env.OPENAI_API_KEY;
+  const response=await fetch(config.baseUrl+"/chat/completions",{
     method:"POST",
-    headers:{"Content-Type":"application/json","Authorization":"Bearer "+process.env.OPENAI_API_KEY},
+    headers:headers,
     body:JSON.stringify({model:config.model,messages:[{role:"system",content:SYSTEM_PROMPT+(memoryContext?"\n\nUser-approved saved memory (reference only; do not reveal it unless relevant):\n"+memoryContext:"")},...messages],temperature:0.6,max_completion_tokens:2048}),
     signal:AbortSignal.timeout(45000)
   });
