@@ -19,7 +19,7 @@ app.use(cors({
   methods:["GET","POST","OPTIONS"],
   allowedHeaders:["Content-Type","Authorization"]
 }));
-app.use(express.json({limit:"64kb"}));
+app.use(express.json({limit:"10mb"}));
 app.use(rateLimit({
   windowMs:60000,
   limit:Number(process.env.RATE_LIMIT_PER_MINUTE||30),
@@ -28,6 +28,11 @@ app.use(rateLimit({
 }));
 
 const researchSchema=z.object({query:z.string().trim().min(3).max(500)});
+const visionSchema=z.object({
+  prompt:z.string().trim().min(3).max(500),
+  imageBase64:z.string().min(100).max(7*1024*1024),
+  mimeType:z.enum(["image/jpeg","image/png"])
+});
 const phonePlanSchema=z.object({goal:z.string().trim().min(3).max(700)});
 const allowedAppPackages=new Set([
   "com.android.chrome",
@@ -170,6 +175,63 @@ app.post("/api/v1/phone/plan",async(req,res)=>{
   }catch(error){
     const status=Number(error.status)||(error.name==="TimeoutError"?504:502);
     return res.status(status).json({error:"NAX could not create a safe phone plan. Check the AI provider and retry."});
+  }
+});
+
+async function generateVisionReply(prompt,imageBase64,mimeType){
+  const config=providerConfiguration();
+  if(!config.configured){const error=new Error("AI provider key is not configured on the NAX server.");error.status=503;throw error;}
+  if(config.provider==="gemini"){
+    const url="https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(config.model)+":generateContent?key="+encodeURIComponent(process.env.GEMINI_API_KEY);
+    const response=await fetch(url,{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        systemInstruction:{parts:[{text:SYSTEM_PROMPT}]},
+        contents:[{role:"user",parts:[{text:prompt},{inline_data:{mime_type:mimeType,data:imageBase64}}]}],
+        generationConfig:{temperature:0.3,maxOutputTokens:1600}
+      }),
+      signal:AbortSignal.timeout(45000)
+    });
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(data.error?.message||"Gemini screen analysis failed.");
+    const reply=(data.candidates||[]).flatMap(c=>c.content?.parts||[]).map(p=>p.text||"").join("").trim();
+    if(!reply)throw new Error("The vision provider returned an empty response.");
+    return {reply,provider:config.provider,model:config.model};
+  }
+  if(config.provider==="openai"){
+    const response=await fetch("https://api.openai.com/v1/chat/completions",{
+      method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+process.env.OPENAI_API_KEY},
+      body:JSON.stringify({
+        model:config.model,
+        messages:[
+          {role:"system",content:SYSTEM_PROMPT},
+          {role:"user",content:[
+            {type:"text",text:prompt},
+            {type:"image_url",image_url:{url:"data:"+mimeType+";base64,"+imageBase64,detail:"high"}}
+          ]}
+        ],
+        temperature:0.3,max_tokens:1600
+      }),
+      signal:AbortSignal.timeout(45000)
+    });
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(data.error?.message||"OpenAI screen analysis failed.");
+    const reply=String(data.choices?.[0]?.message?.content||"").trim();
+    if(!reply)throw new Error("The vision provider returned an empty response.");
+    return {reply,provider:config.provider,model:config.model};
+  }
+  const error=new Error("Unsupported vision provider.");error.status=500;throw error;
+}
+
+app.post("/api/v1/vision/analyze",async(req,res)=>{
+  const parsed=visionSchema.safeParse(req.body);
+  if(!parsed.success)return res.status(400).json({error:"Invalid image analysis request."});
+  try{
+    const result=await generateVisionReply(parsed.data.prompt,parsed.data.imageBase64,parsed.data.mimeType);
+    return res.json({reply:result.reply,provider:result.provider,model:result.model});
+  }catch(error){
+    const status=Number(error.status)||(error.name==="TimeoutError"?504:502);
+    return res.status(status).json({error:status===503?error.message:"Screen analysis failed. Check provider configuration and server logs."});
   }
 });
 
