@@ -7,7 +7,7 @@ NAX AI is being developed as a real Android personal assistant, not a static moc
 - Server-side Gemini/OpenAI provider routing. Provider keys stay in backend environment variables.
 - Native Android Capacitor bridge and explicit Accessibility settings handoff.
 - Accessibility foundation for visible non-password UI labels, explicit text-target clicks, explicit coordinate gestures, Back action and app launch.
-- Local encrypted memory record store using SQLite and Android Keystore AES-GCM.
+- Local encrypted memory records and chat history using SQLite and Android Keystore AES-GCM; saved chat history is capped at the newest 200 messages and can be cleared from Chat.
 - User-scheduled one-time reminders using Android WorkManager and a visible notification, subject to Android's battery and notification policy.
 - User-selected TXT, Markdown, CSV, JSON, LOG and XML attachments, read locally and sent only after the user presses Send; files are limited to 128 KB and 8,500 text characters.
 - User-confirmed screen capture through Android Accessibility on Android 11+ and a Gemini/OpenAI-compatible vision endpoint. Screenshots are only captured after an explicit in-app confirmation and are not saved by NAX.
