@@ -18,14 +18,70 @@ function addBubble(text,type){const row=document.createElement("div");row.classN
 function openFilePicker(){const picker=document.getElementById("nax-file-input");if(picker)picker.click()}
 async function readSelectedFile(file){const status=document.getElementById("file-status");if(!file)return;const allowed=/\\.(txt|md|csv|json|log|xml)$/i;if(!allowed.test(file.name)){if(status)status.textContent="Unsupported file type. Choose TXT, Markdown, CSV, JSON, LOG or XML.";return}if(file.size>128*1024){if(status)status.textContent="File is too large. Maximum size is 128 KB.";return}try{const content=await file.text();if(content.length>8500){if(status)status.textContent="Text exceeds the 8,500-character limit. Select a smaller excerpt.";return}pendingFile={name:file.name,content:content};if(status)status.textContent="Attached: "+file.name+" · "+file.size+" bytes. Press Send to share it with your configured AI provider, or select another file.";toast("File attached. It has not been sent yet.")}catch(error){if(status)status.textContent="Could not read this file: "+(error.message||"unknown error")}}
 function backendUrl(){return get("nax-backend-url","").trim().replace(/\/+$/,"")}
-function openBackendConfig(){document.getElementById("backend-url-input").value=backendUrl();document.getElementById("backend-status-label").textContent=backendUrl()?"Saved URL · not yet verified":"Not connected";backendModal.classList.remove("hidden")}
+async function getBackendToken(){
+  const bridge=nativeBridge();
+  if(bridge&&bridge.getSecureSecret){
+    try{const result=await bridge.getSecureSecret({name:"backend-token"});if(result&&result.value)return result.value}catch(error){}
+  }
+  return get("nax-backend-token","");
+}
+async function saveBackendToken(token){
+  const bridge=nativeBridge();
+  if(bridge&&bridge.setSecureSecret){
+    await bridge.setSecureSecret({name:"backend-token",value:token});
+    put("nax-backend-token","");
+  }else{
+    put("nax-backend-token",token);
+  }
+}
+async function backendAuthHeaders(extra){
+  const token=await getBackendToken();
+  if(!token||token.length<32)throw new Error("Add your NAX server access token in More → AI model connection.");
+  const headers=Object.assign({},extra||{});
+  headers.Authorization="Bearer "+token;
+  return headers;
+}
+async function openBackendConfig(){
+  document.getElementById("backend-url-input").value=backendUrl();
+  document.getElementById("backend-token-input").value=await getBackendToken();
+  document.getElementById("backend-status-label").textContent=backendUrl()?"Saved settings · not yet verified":"Not connected";
+  backendModal.classList.remove("hidden");
+}
 function closeBackendConfig(){backendModal.classList.add("hidden")}
-async function testBackend(url){const base=(url||backendUrl()).trim().replace(/\/+$/,"");if(!base)throw new Error("Enter your backend URL first.");const response=await fetch(base+"/health",{headers:{Accept:"application/json"}});if(!response.ok)throw new Error("Backend health check failed ("+response.status+").");const data=await response.json();if(data.status!=="ok")throw new Error("The server did not report a healthy status.");return data}
-async function saveBackendConfig(){const value=document.getElementById("backend-url-input").value.trim().replace(/\/+$/,"");if(!/^https?:\/\//i.test(value)){toast("Enter a valid backend URL");return}put("nax-backend-url",value);document.getElementById("backend-status-label").textContent="Testing connection…";try{const data=await testBackend(value);document.getElementById("backend-status-label").textContent=data.providerConfigured?"Connected · AI provider ready":"Backend online · provider key missing";toast(data.providerConfigured?"NAX backend connected":"Server is online; configure its provider key")}catch(error){document.getElementById("backend-status-label").textContent="Saved · connection failed";toast(error.message)}}
+async function testBackend(url,token){
+  const base=(url||backendUrl()).trim().replace(/\/+$/,"");
+  if(!base)throw new Error("Enter your backend URL first.");
+  const health=await fetch(base+"/health",{headers:{Accept:"application/json"}});
+  if(!health.ok)throw new Error("Backend health check failed ("+health.status+").");
+  const check=await fetch(base+"/api/v1/client/check",{
+    headers:{"Accept":"application/json","Authorization":"Bearer "+token}
+  });
+  const data=await check.json().catch(function(){return {}});
+  if(!check.ok)throw new Error(data.error||("Backend access check failed ("+check.status+")."));
+  if(data.status!=="authorized")throw new Error("The backend did not authorize this device.");
+  return data;
+}
+async function saveBackendConfig(){
+  const url=document.getElementById("backend-url-input").value.trim().replace(/\/+$/,"");
+  const token=document.getElementById("backend-token-input").value.trim();
+  if(!/^https?:\/\//i.test(url)){toast("Enter a valid backend URL");return}
+  if(token.length<32){toast("Server access token must contain at least 32 characters");return}
+  put("nax-backend-url",url);
+  document.getElementById("backend-status-label").textContent="Encrypting token and testing connection…";
+  try{
+    await saveBackendToken(token);
+    const data=await testBackend(url,token);
+    document.getElementById("backend-status-label").textContent=data.providerConfigured?"Connected · private token verified · AI ready":"Connected · private token verified · provider key missing";
+    toast(data.providerConfigured?"NAX backend connected securely":"Backend authorized; add provider key on the server");
+  }catch(error){
+    document.getElementById("backend-status-label").textContent="Settings saved · connection failed";
+    toast(error.message||"Backend connection failed");
+  }
+}
 function persistChatMessage(role,content){const bridge=nativeBridge();if(!bridge||!bridge.saveConversationMessage)return;bridge.saveConversationMessage({role:role,content:content}).catch(function(error){toast("Encrypted chat history could not be saved: "+(error.message||"unknown error"))})}
 async function restoreEncryptedChat(){const bridge=nativeBridge();if(!bridge||!bridge.listConversationHistory)return;try{const result=await bridge.listConversationHistory({limit:100});const items=result.items||[];if(!items.length)return;chatMessages.replaceChildren();history.length=0;items.forEach(function(item){history.push({role:item.role,content:item.content});addBubble(item.content,item.role==="assistant"?"bot":"user")});mood("happy","history restored")}catch(error){toast("Could not restore encrypted chat history")}}
 async function clearEncryptedChat(){if(!window.confirm("Clear all saved NAX chat history from this device?"))return;const bridge=nativeBridge();try{if(bridge&&bridge.clearConversationHistory)await bridge.clearConversationHistory();history.length=0;chatMessages.replaceChildren();addBubble("Chat history cleared. What would you like to work on?","bot");toast("Encrypted chat history cleared")}catch(error){toast(error.message||"Could not clear chat history")}}
-async function sendChat(text){let message=String(text||"").trim();const attached=pendingFile;if(!message&&!attached)return;if(!message&&attached)message="Please summarize and explain the attached document.";let modelMessage=message;if(attached)modelMessage+="\n\nAttached file: "+attached.name+"\n"+attached.content;addBubble(message+(attached?"\n📎 "+attached.name:""),"user");pendingFile=null;const fileStatus=document.getElementById("file-status");if(fileStatus)fileStatus.textContent="No file attached.";document.getElementById("chat-input").value="";history.push({role:"user",content:modelMessage});persistChatMessage("user",modelMessage);if(history.length>20)history.splice(0,history.length-20);const base=backendUrl();if(!base){addBubble("AI is not connected yet. Open More → AI model connection and enter your secure NAX backend URL. Do not paste an API key here.","bot");mood("idle","not connected");return}mood("thinking","thinking");try{const response=await fetch(base+"/api/v1/chat",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({messages:history.slice(-16),memoryContext:await getOptInMemoryContext(message)})});const data=await response.json().catch(function(){return {}});if(!response.ok)throw new Error(data.error||("AI request failed ("+response.status+")."));const reply=String(data.reply||"").trim();if(!reply)throw new Error("The AI server returned an empty response.");history.push({role:"assistant",content:reply});persistChatMessage("assistant",reply);addBubble(reply,"bot");mood("happy","ready")}catch(error){addBubble("I could not reach the AI service: "+error.message+" Check the backend URL and server provider configuration.","bot");mood("idle","connection error")}}
+async function sendChat(text){let message=String(text||"").trim();const attached=pendingFile;if(!message&&!attached)return;if(!message&&attached)message="Please summarize and explain the attached document.";let modelMessage=message;if(attached)modelMessage+="\n\nAttached file: "+attached.name+"\n"+attached.content;addBubble(message+(attached?"\n📎 "+attached.name:""),"user");pendingFile=null;const fileStatus=document.getElementById("file-status");if(fileStatus)fileStatus.textContent="No file attached.";document.getElementById("chat-input").value="";history.push({role:"user",content:modelMessage});persistChatMessage("user",modelMessage);if(history.length>20)history.splice(0,history.length-20);const base=backendUrl();if(!base){addBubble("AI is not connected yet. Open More → AI model connection and enter your secure NAX backend URL. Do not paste an API key here.","bot");mood("idle","not connected");return}mood("thinking","thinking");try{const response=await fetch(base+"/api/v1/chat",{method:"POST",headers:await backendAuthHeaders({"Content-Type":"application/json","Accept":"application/json"}),body:JSON.stringify({messages:history.slice(-16),memoryContext:await getOptInMemoryContext(message)})});const data=await response.json().catch(function(){return {}});if(!response.ok)throw new Error(data.error||("AI request failed ("+response.status+")."));const reply=String(data.reply||"").trim();if(!reply)throw new Error("The AI server returned an empty response.");history.push({role:"assistant",content:reply});persistChatMessage("assistant",reply);addBubble(reply,"bot");mood("happy","ready")}catch(error){addBubble("I could not reach the AI service: "+error.message+" Check the backend URL and server provider configuration.","bot");mood("idle","connection error")}}
 async function startVoiceInput(){const bridge=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.NaxBridge;try{if(bridge&&bridge.listen){const result=await bridge.listen({language:"en-IN"});document.getElementById("chat-input").value=result.transcript||"";document.getElementById("chat-input").focus();if(result.transcript)toast("Voice captured · review before sending");return}const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Recognition){toast("Voice input is not supported in this browser. Use the native Android app.");return}const recognition=new Recognition();recognition.lang="en-IN";recognition.interimResults=false;recognition.maxAlternatives=1;recognition.onresult=function(event){const transcript=event.results&&event.results[0]&&event.results[0][0]?event.results[0][0].transcript:"";document.getElementById("chat-input").value=transcript;document.getElementById("chat-input").focus();toast("Voice captured · review before sending")};recognition.onerror=function(event){toast("Voice input error: "+event.error)};recognition.start()}catch(error){toast(error.message||"Voice input failed")}}
 function nativeBridge(){return window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.NaxBridge?window.Capacitor.Plugins.NaxBridge:null}
 function loadReminders(){try{const value=JSON.parse(get("nax-reminders","[]"));return Array.isArray(value)?value:[]}catch(error){return []}}
