@@ -153,6 +153,15 @@
           <label class="memory-ai-opt"><input id="memory-use-ai" type="checkbox"> Allow NAX to include these saved memories in AI chats (sent to your configured provider)</label>
           <div id="memory-list" class="task-list"><div class="empty-state"><strong>No memories loaded</strong><p>Open this page in the Android app to use the encrypted memory vault.</p></div></div>
         </section>
+        <section class="section-block" id="reminder-section">
+          <div class="section-heading"><div><p class="eyebrow">SCHEDULED WORK</p><h2>Reminders</h2></div></div>
+          <p class="muted">Create a local reminder. Android WorkManager will notify you when it is due.</p>
+          <input id="reminder-title" type="text" maxlength="100" placeholder="Reminder title">
+          <textarea id="reminder-body" rows="2" maxlength="500" placeholder="What should NAX remind you about?"></textarea>
+          <div class="reminder-delay"><label for="reminder-delay-minutes">Remind me in (minutes)</label><input id="reminder-delay-minutes" type="number" min="1" max="43200" value="30"></div>
+          <button class="primary-button" type="button" data-action="reminder-schedule">Schedule reminder</button>
+          <p id="reminder-status" class="muted">Reminders run on this Android device. Android may delay work to save battery.</p>
+        </section>
         <section class="settings-list">
           <button type="button" class="settings-row" data-action="configure-backend"><span class="settings-icon">✧</span><span><strong>AI model connection</strong><small>Secure NAX backend · Gemini / OpenAI</small></span><b>›</b></button>
           <button type="button" class="settings-row" data-action="accessibility-setup"><span class="settings-icon">▣</span><span><strong>Android phone control</strong><small>Accessibility permission · user-approved actions</small></span><b>›</b></button>
