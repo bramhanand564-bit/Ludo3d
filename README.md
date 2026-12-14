@@ -1,25 +1,31 @@
 # NAX AI — MorphClassic
 
-This branch replaces the earlier Ludo3d web game with a mobile-first NAX AI interface prototype.
+NAX AI is being developed as a real Android personal assistant, not a static mockup. Development is isolated on `nax-ai-morphclassic`; the original `main` branch remains untouched.
 
-## Included
-- MorphClassic floating robot with 10 selectable visual forms.
-- Animated expressions and shape changes for task modes.
-- Home, Chat, Agents, Tasks and More screens.
-- Local demo chat and simulated task flows.
-- Installable PWA shell with an offline cache.
-- GitHub Actions workflow for a Capacitor Android debug APK.
+## Added in this development pass
+- Live chat client that calls a configurable NAX backend. Demo-generated assistant replies have been removed.
+- Server-side Gemini/OpenAI provider routing. Provider keys stay in backend environment variables.
+- Native Android Capacitor bridge and explicit Accessibility settings handoff.
+- Accessibility foundation for visible non-password UI labels, explicit text-target clicks, explicit coordinate gestures, Back action and app launch.
+- Local encrypted memory record store using SQLite and Android Keystore AES-GCM.
+- XML-based Android manifest patching instead of brittle text substitutions.
+- Backend health/schema tests before the Android build in GitHub Actions.
 
-## Run
-Serve this folder with any static web server. For example, run python -m http.server 8080 and open localhost on port 8080.
+## Repository structure
+- `index.html`, `style.css`, `script.js`: MorphClassic mobile interface.
+- `native/android`: Android bridge, Accessibility service, encrypted memory.
+- `server`: secure provider-routing backend.
+- `scripts/prepare_android.py`: Android manifest generation helper.
+- `.github/workflows/build-apk.yml`: backend tests + debug APK build.
 
-## Android build
-Open the Actions tab and run Build NAX AI Android APK, or push a commit to this branch. Download the NAX-AI-Debug-APK artifact from the completed workflow.
+## Connect the AI backend
+Follow [server/README.md](server/README.md). Deploy the server over HTTPS, set the relevant provider key in the server environment, then enter the backend URL in NAX AI → More → AI model connection. Never paste provider keys into the APK or commit them to Git.
 
-## Current limitations
-This is a front-end prototype, not the complete autonomous Android agent. Live AI provider calls, secure backend routing, native Accessibility-based phone control, encrypted long-term memory and real background automation are not connected. Demo tasks are labelled as simulated.
+## Phone control and memory
+The native APK exposes Android Accessibility integration only after the user enables the service in Android Settings. Password fields are excluded from visible-text reading. No screen content is automatically uploaded and no actions are run automatically by the service. The encrypted memory module stores records locally; semantic retrieval, export/retention controls and encrypted backup are still required.
 
-Never put provider secret keys in browser JavaScript. Add model access through a secure backend or a native secure integration.
+## Not yet complete
+This is a substantial implementation foundation, but it is not yet the full A-to-Z product or production-ready. Voice input, real task orchestration and approval UI, browser research, robust automation scheduling, foreground/WorkManager jobs, full multi-agent coordination, user authentication, billing/quotas, monitoring, comprehensive tests and physical-device QA remain to be implemented and verified. The APK should be considered a development build until all of these pass.
 
-## Branch safety
-Development is on nax-ai-morphclassic. The original main branch is preserved as the Ludo3d backup and has not been overwritten.
+## Build
+GitHub Actions runs backend tests and then assembles a debug APK. Only a successful run with an uploaded artifact counts as a build result.
