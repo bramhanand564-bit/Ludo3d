@@ -1,16 +1,12 @@
 {
-  "name": "Ludo Royal 3D",
-  "short_name": "Ludo 3D",
+  "name": "NAX AI — MorphClassic",
+  "short_name": "NAX AI",
+  "description": "Your adaptive personal AI companion.",
   "start_url": "./index.html",
-  "display": "fullscreen",
+  "scope": "./",
+  "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#05163b",
-  "theme_color": "#05163b",
-  "icons": [
-    {
-      "src": "https://cdn-icons-png.flaticon.com/512/686/686589.png",
-      "sizes": "512x512",
-      "type": "image/png"
-    }
-  ]
+  "background_color": "#050d1b",
+  "theme_color": "#071225",
+  "icons": [{"src":"./icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
 }
