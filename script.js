@@ -126,7 +126,7 @@ async function analyzeCurrentScreen(){
     const capture=await bridge.captureScreen();
     addBubble("Screen captured after your approval. Sending it for analysis…","bot");
     const response=await fetch(base+"/api/v1/vision/analyze",{
-      method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},
+      method:"POST",headers:await backendAuthHeaders({"Content-Type":"application/json","Accept":"application/json"}),
       body:JSON.stringify({
         prompt:"Describe the visible screen and important interface labels. Explain safe next steps if relevant. Never repeat passwords, one-time codes, payment data or secrets visible in the image. Do not claim to have interacted with the phone.",
         imageBase64:capture.imageBase64,mimeType:capture.mimeType||"image/jpeg"
@@ -151,7 +151,7 @@ async function requestPhonePlan(){
   try{
     const response=await fetch(base+"/api/v1/phone/plan",{
       method:"POST",
-      headers:{"Content-Type":"application/json","Accept":"application/json"},
+      headers:await backendAuthHeaders({"Content-Type":"application/json","Accept":"application/json"}),
       body:JSON.stringify({goal:goal.trim()})
     });
     const data=await response.json().catch(function(){return {}});
@@ -197,7 +197,7 @@ async function requestPhonePlan(){
     mood("idle","task stopped");
   }
 }
-async function runResearch(){const query=window.prompt("What should NAX research?");if(!query||query.trim().length<3)return;const base=backendUrl();if(!base){navigate("chat");addBubble("Connect the secure NAX backend before starting research.","bot");return}navigate("chat");addBubble("Research: "+query.trim(),"user");mood("thinking","researching");try{const response=await fetch(base+"/api/v1/research",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({query:query.trim()})});const data=await response.json().catch(function(){return {}});if(!response.ok)throw new Error(data.error||("Research failed ("+response.status+")."));const citationText=(data.sources||[]).map(function(source,index){return "["+(index+1)+"] "+source.title+" — "+source.url}).join("\n");addBubble(data.summary+"\n\nSources\n"+citationText,"bot");mood("happy","research complete")}catch(error){addBubble("Research could not be completed: "+error.message,"bot");mood("idle","research error")}}
+async function runResearch(){const query=window.prompt("What should NAX research?");if(!query||query.trim().length<3)return;const base=backendUrl();if(!base){navigate("chat");addBubble("Connect the secure NAX backend before starting research.","bot");return}navigate("chat");addBubble("Research: "+query.trim(),"user");mood("thinking","researching");try{const response=await fetch(base+"/api/v1/research",{method:"POST",headers:await backendAuthHeaders({"Content-Type":"application/json","Accept":"application/json"}),body:JSON.stringify({query:query.trim()})});const data=await response.json().catch(function(){return {}});if(!response.ok)throw new Error(data.error||("Research failed ("+response.status+")."));const citationText=(data.sources||[]).map(function(source,index){return "["+(index+1)+"] "+source.title+" — "+source.url}).join("\n");addBubble(data.summary+"\n\nSources\n"+citationText,"bot");mood("happy","research complete")}catch(error){addBubble("Research could not be completed: "+error.message,"bot");mood("idle","research error")}}
 function startTask(name){setForm(taskForms[name]||"classic",false);if(name==="Research"){runResearch();return}navigate("chat");sendChat("Help me with this task: "+name+". First create a plan and list the permissions or approvals needed. Do not claim you performed actions unless they were actually completed.")}
 function info(title,copy){const overlay=document.createElement("div");overlay.className="info-dialog";overlay.innerHTML='<div class="info-box" role="dialog" aria-modal="true"><h3></h3><p></p><button type="button">Close</button></div>';overlay.querySelector("h3").textContent=title;overlay.querySelector("p").textContent=copy;overlay.querySelector("button").addEventListener("click",function(){overlay.remove()});overlay.addEventListener("click",function(e){if(e.target===overlay)overlay.remove()});document.body.appendChild(overlay)}
 function speak(){if(!("speechSynthesis" in window)){toast("Speech output not supported");return}window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance("Hello! I am NAX, your personal AI companion.");u.rate=.92;u.pitch=1.02;u.onstart=function(){mood("speaking","speaking")};u.onend=function(){mood("happy","ready")};window.speechSynthesis.speak(u)}
