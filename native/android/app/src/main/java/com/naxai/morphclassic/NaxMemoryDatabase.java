@@ -31,17 +31,21 @@ public class NaxMemoryDatabase extends SQLiteOpenHelper {
             this.id=id; this.content=content; this.createdAt=createdAt;
         }
     }
-    public NaxMemoryDatabase(Context context) { super(context, DB_NAME, null, 2); }
+    public NaxMemoryDatabase(Context context) { super(context, DB_NAME, null, 3); }
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE memories (id TEXT PRIMARY KEY, iv BLOB NOT NULL, ciphertext BLOB NOT NULL, created_at INTEGER NOT NULL)");
         db.execSQL("CREATE INDEX memories_created_at_idx ON memories(created_at DESC)");
         db.execSQL("CREATE TABLE chat_history (id TEXT PRIMARY KEY, role TEXT NOT NULL, iv BLOB NOT NULL, ciphertext BLOB NOT NULL, created_at INTEGER NOT NULL)");
         db.execSQL("CREATE INDEX chat_history_created_at_idx ON chat_history(created_at DESC)");
+        db.execSQL("CREATE TABLE secure_secrets (name TEXT PRIMARY KEY, iv BLOB NOT NULL, ciphertext BLOB NOT NULL, updated_at INTEGER NOT NULL)");
     }
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
         if (oldVersion < 2) {
             db.execSQL("CREATE TABLE IF NOT EXISTS chat_history (id TEXT PRIMARY KEY, role TEXT NOT NULL, iv BLOB NOT NULL, ciphertext BLOB NOT NULL, created_at INTEGER NOT NULL)");
             db.execSQL("CREATE INDEX IF NOT EXISTS chat_history_created_at_idx ON chat_history(created_at DESC)");
+        }
+        if (oldVersion < 3) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS secure_secrets (name TEXT PRIMARY KEY, iv BLOB NOT NULL, ciphertext BLOB NOT NULL, updated_at INTEGER NOT NULL)");
         }
     }
     public synchronized String save(String content) throws Exception {
@@ -71,6 +75,33 @@ public class NaxMemoryDatabase extends SQLiteOpenHelper {
         } finally { c.close(); }
         return result;
     }
+    public synchronized void saveSecret(String name, String value) throws Exception {
+        if(name==null || name.trim().isEmpty() || name.length()>80 || value==null || value.length()>4096)
+            throw new IllegalArgumentException("Invalid secure secret.");
+        Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.ENCRYPT_MODE,getKey());
+        byte[] encrypted=cipher.doFinal(value.getBytes(StandardCharsets.UTF_8));
+        ContentValues values=new ContentValues();
+        values.put("name",name); values.put("iv",cipher.getIV());
+        values.put("ciphertext",encrypted); values.put("updated_at",System.currentTimeMillis());
+        getWritableDatabase().insertWithOnConflict("secure_secrets",null,values,SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    public synchronized String readSecret(String name) throws Exception {
+        Cursor cursor=getReadableDatabase().query("secure_secrets",
+            new String[]{"iv","ciphertext"},"name=?",new String[]{name},null,null,null,"1");
+        try {
+            if(!cursor.moveToFirst()) return null;
+            Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.DECRYPT_MODE,getKey(),new GCMParameterSpec(128,cursor.getBlob(0)));
+            return new String(cipher.doFinal(cursor.getBlob(1)),StandardCharsets.UTF_8);
+        } finally { cursor.close(); }
+    }
+
+    public synchronized boolean deleteSecret(String name) {
+        return getWritableDatabase().delete("secure_secrets","name=?",new String[]{name})>0;
+    }
+
     public synchronized String saveChatMessage(String role, String content) throws Exception {
         if (!"user".equals(role) && !"assistant".equals(role)) throw new IllegalArgumentException("Invalid chat role.");
         if (content == null || content.trim().isEmpty() || content.length() > 12000) throw new IllegalArgumentException("Invalid chat message.");
