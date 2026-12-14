@@ -9,6 +9,7 @@ NAX AI is being developed as a real Android personal assistant, not a static moc
 - Accessibility foundation for visible non-password UI labels, explicit text-target clicks, explicit coordinate gestures, Back action and app launch.
 - Local encrypted memory record store using SQLite and Android Keystore AES-GCM.
 - User-scheduled one-time reminders using Android WorkManager and a visible notification, subject to Android's battery and notification policy.
+- User-confirmed screen capture through Android Accessibility on Android 11+ and a Gemini/OpenAI-compatible vision endpoint. Screenshots are only captured after an explicit in-app confirmation and are not saved by NAX.
 - A validated phone-action planning endpoint plus an app-side review/approval step. Current supported actions are limited to allowlisted app launch, local visible-label reading, text-label clicks and Back; consequential labels and risky actions are rejected.
 - XML-based Android manifest patching instead of brittle text substitutions.
 - Backend health/schema tests before the Android build in GitHub Actions.
@@ -17,6 +18,7 @@ NAX AI is being developed as a real Android personal assistant, not a static moc
 - `index.html`, `style.css`, `script.js`: MorphClassic mobile interface.
 - `native/android`: Android bridge, Accessibility service, encrypted memory and WorkManager reminder worker.
 - `/api/v1/phone/plan`: constrained action planner; device actions are never executed by the server.
+- `/api/v1/vision/analyze`: explicit screenshot understanding through a configured image-capable provider.
 - `server`: secure provider-routing backend, web research endpoint and constrained phone-action planner.
 - `scripts/prepare_android.py`: Android manifest generation helper.
 - `.github/workflows/build-apk.yml`: backend tests + debug APK build.
