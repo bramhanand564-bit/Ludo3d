@@ -115,7 +115,6 @@ public class NaxBridgePlugin extends Plugin {
         }
         String reminderId = id == null || id.trim().isEmpty() ? UUID.randomUUID().toString() : id;
         if (Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") != PermissionState.GRANTED) {
-            call.getData().put("naxReminderId", reminderId);
             requestPermissionForAlias("notifications", call, "notificationPermissionResult");
             return;
         }
@@ -127,7 +126,8 @@ public class NaxBridgePlugin extends Plugin {
         if (Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") != PermissionState.GRANTED) {
             call.reject("Notification permission is required to show NAX reminders."); return;
         }
-        String id = call.getData().optString("naxReminderId", UUID.randomUUID().toString());
+        String id = call.getString("id");
+        if (id == null || id.trim().isEmpty()) id = UUID.randomUUID().toString();
         String title = call.getString("title");
         String body = call.getString("body");
         Integer delay = call.getInt("delayMinutes");
