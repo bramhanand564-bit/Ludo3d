@@ -1,0 +1,80 @@
+package com.naxai.morphclassic;
+
+import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.GestureDescription;
+import android.graphics.Path;
+import android.os.Build;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+import java.util.Locale;
+
+public class NaxAccessibilityService extends AccessibilityService {
+    private static volatile NaxAccessibilityService instance;
+    private static final int MAX_TEXT_CHARS = 3500;
+
+    @Override protected void onServiceConnected() { super.onServiceConnected(); instance = this; }
+    @Override public void onAccessibilityEvent(AccessibilityEvent event) {
+        // Observe lifecycle only. No content is uploaded or acted on automatically.
+    }
+    @Override public void onInterrupt() { }
+    @Override public void onDestroy() { if (instance == this) instance = null; super.onDestroy(); }
+
+    public static boolean isConnected() { return instance != null; }
+    public static boolean performBack() {
+        NaxAccessibilityService service = instance;
+        return service != null && service.performGlobalAction(GLOBAL_ACTION_BACK);
+    }
+    public static boolean tap(float x, float y) {
+        NaxAccessibilityService service = instance;
+        if (service == null || Build.VERSION.SDK_INT < 24) return false;
+        Path path = new Path(); path.moveTo(x, y);
+        GestureDescription gesture = new GestureDescription.Builder()
+            .addStroke(new GestureDescription.StrokeDescription(path, 0, 90)).build();
+        return service.dispatchGesture(gesture, null, null);
+    }
+    public static String getVisibleText() {
+        NaxAccessibilityService service = instance;
+        if (service == null) return "";
+        AccessibilityNodeInfo root = service.getRootInActiveWindow();
+        if (root == null) return "";
+        StringBuilder out = new StringBuilder();
+        appendNode(root, out);
+        return out.toString();
+    }
+    public static boolean clickText(String requestedText) {
+        NaxAccessibilityService service = instance;
+        if (service == null || requestedText == null || requestedText.trim().isEmpty()) return false;
+        AccessibilityNodeInfo root = service.getRootInActiveWindow();
+        return root != null && findAndClick(root, requestedText.trim().toLowerCase(Locale.ROOT));
+    }
+    private static void appendNode(AccessibilityNodeInfo node, StringBuilder out) {
+        if (node == null || out.length() >= MAX_TEXT_CHARS || node.isPassword()) return;
+        CharSequence label = node.getText();
+        if (label == null || label.length() == 0) label = node.getContentDescription();
+        if (label != null && label.length() > 0) {
+            String value = label.toString().trim();
+            if (!value.isEmpty()) { if (out.length() > 0) out.append('\n'); out.append(value); }
+        }
+        for (int i = 0; i < node.getChildCount() && out.length() < MAX_TEXT_CHARS; i++) {
+            AccessibilityNodeInfo child = node.getChild(i);
+            if (child != null) appendNode(child, out);
+        }
+    }
+    private static boolean findAndClick(AccessibilityNodeInfo node, String target) {
+        if (node == null || node.isPassword()) return false;
+        CharSequence label = node.getText();
+        if (label == null) label = node.getContentDescription();
+        if (label != null && label.toString().toLowerCase(Locale.ROOT).contains(target)) {
+            AccessibilityNodeInfo candidate = node;
+            while (candidate != null) {
+                if (candidate.isClickable()) return candidate.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                candidate = candidate.getParent();
+            }
+        }
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo child = node.getChild(i);
+            if (child != null && findAndClick(child, target)) return true;
+        }
+        return false;
+    }
+}
