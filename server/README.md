@@ -12,3 +12,16 @@ The default port is 8787. Configure `ALLOWED_ORIGINS` for your app origin before
 
 ## Before public production
 Add user authentication, per-user quotas and billing controls, abuse monitoring, durable audit logs, HTTPS termination, and secret rotation. CORS is not authentication. Never commit `.env` or put provider keys in the Android app.
+
+## Docker deployment
+
+Build and run from the `server/` directory:
+
+```sh
+cp .env.example .env
+# Set NAX_API_TOKEN to a unique random secret, and set your provider key.
+docker compose up --build -d
+docker compose logs -f nax-backend
+```
+
+Place the service behind an HTTPS reverse proxy or a trusted managed HTTPS host before connecting an Android phone. Never expose a plain HTTP backend over the public internet. Use a strong, unique `NAX_API_TOKEN`; rotate it if the phone or server credentials are lost. The health endpoint is public; every `/api/v1/*` endpoint requires the bearer token.
