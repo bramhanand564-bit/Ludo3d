@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nax_accessibility_description">Allows NAX AI to read visible, non-password interface labels and perform actions only when you explicitly request them.</string>
+</resources>
