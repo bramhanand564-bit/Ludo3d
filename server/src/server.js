@@ -106,7 +106,10 @@ app.post("/api/v1/research",async(req,res)=>{
       url:String(item.url||""),
       snippet:String(item.content||"").slice(0,1800),
       score:Number(item.score||0)
-    })).filter(item=>/^https?:\\/\\//i.test(item.url));
+    })).filter(item=>{
+      try { const parsedUrl=new URL(item.url); return parsedUrl.protocol==="http:" || parsedUrl.protocol==="https:"; }
+      catch (_) { return false; }
+    });
     if(!sources.length) return res.status(404).json({error:"No useful sources were found for this query."});
     const researchText=sources.map((item,index)=>"SOURCE "+(index+1)+"\\nTitle: "+item.title+"\\nURL: "+item.url+"\\nEvidence: "+item.snippet).join("\\n\\n");
     const summary=await generateReply([{role:"user",content:"Research this question using only the supplied search evidence: "+parsed.data.query+"\\n\\nClearly separate sourced facts from uncertainty. Do not invent facts. Include source numbers in the text like [1] or [2].\\n\\n"+researchText}], "");
