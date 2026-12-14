@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 jobs:
-  build-android-apk:
+  test-and-build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -23,19 +23,27 @@ jobs:
         with:
           distribution: "temurin"
           java-version: "17"
-      - name: Prepare Capacitor web app
+      - name: Test secure AI backend
+        working-directory: server
+        run: |
+          npm install
+          npm test
+      - name: Prepare Capacitor Android project
         run: |
           mkdir -p www
           cp index.html style.css script.js manifest.json sw.js icon.svg www/
           npm init -y
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npm install --no-save @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           npx cap init "NAX AI" "com.naxai.morphclassic" --web-dir www
           npx cap add android
           npx cap copy android
-      - name: Configure app label and portrait orientation
-        run: |
-          sed -i 's/<application/<application android:label="NAX AI"/' android/app/src/main/AndroidManifest.xml
-          sed -i 's/<activity/<activity android:screenOrientation="portrait"/' android/app/src/main/AndroidManifest.xml
+          mkdir -p android/app/src/main/java/com/naxai/morphclassic
+          mkdir -p android/app/src/main/res/xml android/app/src/main/res/values
+          rm -f android/app/src/main/java/com/naxai/morphclassic/MainActivity.java
+          cp native/android/app/src/main/java/com/naxai/morphclassic/*.java android/app/src/main/java/com/naxai/morphclassic/
+          cp native/android/app/src/main/res/xml/nax_accessibility_service.xml android/app/src/main/res/xml/
+          cp native/android/app/src/main/res/values/strings.xml android/app/src/main/res/values/nax_strings.xml
+          python3 scripts/prepare_android.py
       - name: Build debug APK
         run: |
           cd android
