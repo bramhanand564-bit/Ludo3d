@@ -31,7 +31,7 @@ public class NaxMemoryDatabase extends SQLiteOpenHelper {
             this.id=id; this.content=content; this.createdAt=createdAt;
         }
     }
-    public NaxMemoryDatabase(Context context) { super(context, DB_NAME, null, 4) }
+    public NaxMemoryDatabase(Context context) { super(context, DB_NAME, null, 4); }
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE memories (id TEXT PRIMARY KEY, iv BLOB NOT NULL, ciphertext BLOB NOT NULL, created_at INTEGER NOT NULL)");
         db.execSQL("CREATE INDEX memories_created_at_idx ON memories(created_at DESC)");
