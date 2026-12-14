@@ -49,7 +49,7 @@ ET.indent(tree, space="  ")
 tree.write(manifest, encoding="utf-8", xml_declaration=True)
 print("Android manifest prepared.")
 
-# WorkManager powers user-scheduled, one-time reminders.
+# WorkManager powers user-scheduled, one-time and periodic reminders.
 app_gradle = Path("android/app/build.gradle")
 if not app_gradle.exists():
     raise SystemExit("Android app Gradle file was not generated.")
@@ -57,7 +57,7 @@ gradle_text = app_gradle.read_text(encoding="utf-8")
 if "androidx.work:work-runtime" not in gradle_text:
     gradle_text = gradle_text.replace(
         "dependencies {",
-        'dependencies {\n    implementation "androidx.work:work-runtime:2.10.0"\n    implementation "androidx.core:core:1.15.0"',
+        'dependencies {\n    implementation "androidx.work:work-runtime:2.9.1"\n    implementation "androidx.core:core:1.13.1"',
         1
     )
     app_gradle.write_text(gradle_text, encoding="utf-8")
