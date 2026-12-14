@@ -41,3 +41,14 @@ test("phone plan endpoint rejects malformed request before calling a model",asyn
     assert.equal(response.status,400);
   }finally{await new Promise(resolve=>server.close(resolve));}
 });
+
+test("vision endpoint rejects invalid image requests before provider calls",async()=>{
+  const server=app.listen(0);
+  try{
+    const response=await fetch("http://127.0.0.1:"+server.address().port+"/api/v1/vision/analyze",{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({prompt:"Explain this screen",imageBase64:"bad",mimeType:"image/gif"})
+    });
+    assert.equal(response.status,400);
+  }finally{await new Promise(resolve=>server.close(resolve));}
+});
