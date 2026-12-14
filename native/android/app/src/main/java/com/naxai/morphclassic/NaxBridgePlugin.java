@@ -182,6 +182,26 @@ public class NaxBridgePlugin extends Plugin {
             getContext().startActivity(intent); call.resolve();
         } catch(Exception error) { call.reject("Could not open the requested app.",error); }
     }
+    @PluginMethod public void captureScreen(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 30) {
+            call.reject("Screen understanding requires Android 11 or newer."); return;
+        }
+        if (!NaxAccessibilityService.isConnected()) {
+            call.reject("Enable NAX AI Accessibility in Android Settings first."); return;
+        }
+        NaxAccessibilityService.captureScreen(new NaxAccessibilityService.ScreenshotCallback() {
+            @Override public void onSuccess(String jpegBase64) {
+                JSObject result = new JSObject();
+                result.put("imageBase64", jpegBase64);
+                result.put("mimeType", "image/jpeg");
+                call.resolve(result);
+            }
+            @Override public void onFailure(String message) {
+                call.reject(message);
+            }
+        });
+    }
+
     @PluginMethod public void getVisibleScreenText(PluginCall call) {
         if(!NaxAccessibilityService.isConnected()) { call.reject("Enable NAX AI Accessibility in Android Settings first."); return; }
         JSObject result=new JSObject(); result.put("text",NaxAccessibilityService.getVisibleText()); call.resolve(result);
