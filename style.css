@@ -329,3 +329,7 @@ h2 { font-size: 17px; margin-bottom: 0; letter-spacing: -.2px; }
   .shape-choice { padding:7px; grid-template-columns:37px 1fr; }
   .shape-preview { width:36px; height:36px; }
 }
+/* Secure backend configuration dialog */
+#backend-modal label{display:block;margin:14px 0 7px;font-size:.82rem;font-weight:650;color:var(--text)}
+#backend-modal input[type="url"]{display:block;width:100%;min-width:0;box-sizing:border-box;padding:13px 14px;border:1px solid var(--line);border-radius:13px;background:var(--panel);color:var(--text);font:inherit;outline:none}
+#backend-modal input[type="url"]:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
