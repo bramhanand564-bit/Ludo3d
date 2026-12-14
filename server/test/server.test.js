@@ -22,3 +22,22 @@ test("chat endpoint rejects malformed requests",async()=>{
     assert.equal(response.status,400);
   }finally{await new Promise(resolve=>server.close(resolve));}
 });
+
+test("research endpoint rejects missing or short query",async()=>{
+  const server=app.listen(0);
+  try{
+    const response=await fetch("http://127.0.0.1:"+server.address().port+"/api/v1/research",{
+      method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query:""})
+    });
+    assert.equal(response.status,400);
+  }finally{await new Promise(resolve=>server.close(resolve));}
+});
+test("phone plan endpoint rejects malformed request before calling a model",async()=>{
+  const server=app.listen(0);
+  try{
+    const response=await fetch("http://127.0.0.1:"+server.address().port+"/api/v1/phone/plan",{
+      method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({goal:""})
+    });
+    assert.equal(response.status,400);
+  }finally{await new Promise(resolve=>server.close(resolve));}
+});
