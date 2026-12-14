@@ -1,6 +1,6 @@
 # NAX AI Secure Backend
 
-The Android client sends chat messages to `/api/v1/chat`. Gemini/OpenAI keys are read only from server environment variables and are never returned to the client.
+The Android client sends chat messages to `/api/v1/chat` and must include the private bearer token. Set `NAX_API_TOKEN` to a unique random 32+ character value; every `/api/v1/*` endpoint is protected and constant-time token comparison is used. The token is stored in the Android app using Android Keystore-backed encryption. Gemini/OpenAI/Tavily keys are read only from server environment variables and are never returned to the client.
 
 ## Run locally
 1. Copy `.env.example` to `.env`.
