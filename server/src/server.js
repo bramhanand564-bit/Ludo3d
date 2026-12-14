@@ -6,6 +6,7 @@ const {rateLimit}=require("express-rate-limit");
 const {z}=require("zod");
 
 const app=express();
+const SYSTEM_PROMPT="You are NAX AI, a reliable personal assistant. Be clear, practical and honest. Never claim that you opened an app, tapped the screen, changed a setting, sent a message or completed a task unless a connected tool actually confirmed it. Ask for explicit user approval before any consequential device action. Never ask the user to reveal passwords, one-time codes or private authentication secrets. When a capability is unavailable, say so and offer a safe next step.";
 app.disable("x-powered-by");
 app.use(helmet({crossOriginResourcePolicy:{policy:"cross-origin"}}));
 const allowedOrigins=(process.env.ALLOWED_ORIGINS||"http://localhost,https://localhost,capacitor://localhost")
@@ -45,7 +46,7 @@ async function callGemini(messages,config){
   const response=await fetch(url,{
     method:"POST",
     headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({contents,generationConfig:{temperature:0.6,maxOutputTokens:2048}}),
+    body:JSON.stringify({systemInstruction:{parts:[{text:SYSTEM_PROMPT}]},contents,generationConfig:{temperature:0.6,maxOutputTokens:2048}}),
     signal:AbortSignal.timeout(45000)
   });
   const data=await response.json().catch(()=>({}));
@@ -58,7 +59,7 @@ async function callOpenAI(messages,config){
   const response=await fetch("https://api.openai.com/v1/chat/completions",{
     method:"POST",
     headers:{"Content-Type":"application/json","Authorization":"Bearer "+process.env.OPENAI_API_KEY},
-    body:JSON.stringify({model:config.model,messages,temperature:0.6,max_tokens:2048}),
+    body:JSON.stringify({model:config.model,messages:[{role:"system",content:SYSTEM_PROMPT},...messages],temperature:0.6,max_tokens:2048}),
     signal:AbortSignal.timeout(45000)
   });
   const data=await response.json().catch(()=>({}));
