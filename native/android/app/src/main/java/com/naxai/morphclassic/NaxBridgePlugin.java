@@ -268,6 +268,38 @@ public class NaxBridgePlugin extends Plugin {
         } catch(Exception error) { call.reject("Could not clear encrypted chat history.",error); }
     }
 
+    @PluginMethod public void setSecureSecret(PluginCall call) {
+        String name=call.getString("name");
+        String value=call.getString("value");
+        if(!"backend-token".equals(name) || value==null || value.length()<32 || value.length()>4096) {
+            call.reject("A valid NAX backend token of at least 32 characters is required."); return;
+        }
+        try {
+            if(memoryDb==null) memoryDb=new NaxMemoryDatabase(getContext());
+            memoryDb.saveSecret(name,value);
+            JSObject result=new JSObject(); result.put("saved",true); result.put("encrypted",true); call.resolve(result);
+        } catch(Exception error) { call.reject("Could not save secure setting.",error); }
+    }
+
+    @PluginMethod public void getSecureSecret(PluginCall call) {
+        String name=call.getString("name");
+        if(!"backend-token".equals(name)) { call.reject("Unknown secure setting."); return; }
+        try {
+            if(memoryDb==null) memoryDb=new NaxMemoryDatabase(getContext());
+            String value=memoryDb.readSecret(name);
+            JSObject result=new JSObject(); result.put("value",value); call.resolve(result);
+        } catch(Exception error) { call.reject("Could not read secure setting.",error); }
+    }
+
+    @PluginMethod public void deleteSecureSecret(PluginCall call) {
+        String name=call.getString("name");
+        if(!"backend-token".equals(name)) { call.reject("Unknown secure setting."); return; }
+        try {
+            if(memoryDb==null) memoryDb=new NaxMemoryDatabase(getContext());
+            JSObject result=new JSObject(); result.put("deleted",memoryDb.deleteSecret(name)); call.resolve(result);
+        } catch(Exception error) { call.reject("Could not delete secure setting.",error); }
+    }
+
     @PluginMethod public void saveMemory(PluginCall call) {
         String content=call.getString("content");
         if(content==null || content.trim().isEmpty() || content.length()>12000) {
