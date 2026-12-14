@@ -213,6 +213,9 @@
       <p class="muted modal-intro">Enter your deployed NAX backend URL. Provider API keys stay on the server and must never be pasted into this app.</p>
       <label for="backend-url-input">Backend URL</label>
       <input id="backend-url-input" type="url" inputmode="url" placeholder="https://your-nax-server.example.com" autocomplete="url">
+      <label for="backend-token-input">Private server access token</label>
+      <input id="backend-token-input" type="password" placeholder="Paste your NAX_API_TOKEN (32+ characters)" autocomplete="off">
+      <p class="muted">On Android, this token is encrypted with Android Keystore. Never put Gemini/OpenAI provider keys in the app.</p>
       <div class="modal-foot"><span id="backend-status-label">Not connected</span><button class="primary-button" type="button" data-action="backend-save">Save & test</button></div>
     </div>
   </div>
