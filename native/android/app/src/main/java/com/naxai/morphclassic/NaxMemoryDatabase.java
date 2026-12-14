@@ -11,6 +11,9 @@ import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.UUID;
 import javax.crypto.Cipher;
@@ -113,6 +116,37 @@ public class NaxMemoryDatabase extends SQLiteOpenHelper {
         ChatItem(String id,String role,String content,long createdAt) {
             this.id=id; this.role=role; this.content=content; this.createdAt=createdAt;
         }
+    }
+
+    public synchronized List<MemoryItem> search(String query, int requestedLimit) throws Exception {
+        int limit=Math.max(1,Math.min(requestedLimit,20));
+        Set<String> terms=new HashSet<>();
+        for(String word:query.toLowerCase(java.util.Locale.ROOT).split("[^\\p{L}\\p{N}]+")) {
+            if(word.length()>=2) terms.add(word);
+        }
+        if(terms.isEmpty()) return new ArrayList<>();
+        List<MemoryItem> candidates=list(200);
+        List<MemoryScore> scored=new ArrayList<>();
+        for(MemoryItem item:candidates) {
+            String lower=item.content.toLowerCase(java.util.Locale.ROOT);
+            int matches=0;
+            for(String term:terms) if(lower.contains(term)) matches++;
+            if(matches>0) {
+                double score=(double)matches/(double)terms.size();
+                if(lower.contains(query.toLowerCase(java.util.Locale.ROOT).trim())) score+=0.5;
+                scored.add(new MemoryScore(item,score));
+            }
+        }
+        scored.sort((left,right)->Double.compare(right.score,left.score));
+        List<MemoryItem> result=new ArrayList<>();
+        for(int i=0;i<Math.min(limit,scored.size());i++) result.add(scored.get(i).item);
+        return result;
+    }
+
+    private static final class MemoryScore {
+        final MemoryItem item;
+        final double score;
+        MemoryScore(MemoryItem item,double score) { this.item=item; this.score=score; }
     }
 
     public synchronized boolean delete(String id) {
