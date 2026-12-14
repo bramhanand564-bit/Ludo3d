@@ -8,7 +8,7 @@ NAX AI is being developed as a real Android personal assistant, not a static moc
 - Native Android Capacitor bridge and explicit Accessibility settings handoff.
 - Accessibility foundation for visible non-password UI labels, explicit text-target clicks, explicit coordinate gestures, Back action and app launch.
 - Local encrypted memory records and chat history using SQLite and Android Keystore AES-GCM; saved chat history is capped at the newest 200 messages and can be cleared from Chat.
-- User-scheduled one-time reminders using Android WorkManager and a visible notification, subject to Android's battery and notification policy.
+- User-scheduled one-time and periodic reminders (15 minutes minimum interval) using Android WorkManager and a visible notification, subject to Android's battery and notification policy.
 - User-selected TXT, Markdown, CSV, JSON, LOG and XML attachments, read locally and sent only after the user presses Send; files are limited to 128 KB and 8,500 text characters.
 - User-confirmed screen capture through Android Accessibility on Android 11+ and a Gemini/OpenAI-compatible vision endpoint. Screenshots are only captured after an explicit in-app confirmation and are not saved by NAX.
 - A validated phone-action planning endpoint plus an app-side review/approval step. Current supported actions are limited to allowlisted app launch, local visible-label reading, text-label clicks and Back; consequential labels and risky actions are rejected.
