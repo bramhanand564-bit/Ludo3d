@@ -131,8 +131,8 @@ app.post("/api/v1/research",async(req,res)=>{
       catch (_) { return false; }
     });
     if(!sources.length) return res.status(404).json({error:"No useful sources were found for this query."});
-    const researchText=sources.map((item,index)=>"SOURCE "+(index+1)+"\\nTitle: "+item.title+"\\nURL: "+item.url+"\\nEvidence: "+item.snippet).join("\\n\\n");
-    const summary=await generateReply([{role:"user",content:"Research this question using only the supplied search evidence: "+parsed.data.query+"\\n\\nClearly separate sourced facts from uncertainty. Do not invent facts. Include source numbers in the text like [1] or [2].\\n\\n"+researchText}], "");
+    const researchText=sources.map((item,index)=>"SOURCE "+(index+1)+"\nTitle: "+item.title+"\nURL: "+item.url+"\nEvidence: "+item.snippet).join("\n\n");
+    const summary=await generateReply([{role:"user",content:"Research this question using only the supplied search evidence: "+parsed.data.query+"\n\nClearly separate sourced facts from uncertainty. Do not invent facts. Include source numbers in the text like [1] or [2].\n\n"+researchText}], "");
     return res.json({query:parsed.data.query,summary,sources:sources.map(({title,url,snippet})=>({title,url,snippet}))});
   }catch(error){
     const status=Number(error.status)||(error.name==="TimeoutError"?504:502);
