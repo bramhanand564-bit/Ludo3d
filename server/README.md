@@ -4,7 +4,7 @@ The Android client sends chat messages to `/api/v1/chat` and must include the pr
 
 ## Run locally
 1. Copy `.env.example` to `.env`.
-2. Set `NAX_AI_PROVIDER=gemini` or `openai`.
+2. Set `NAX_AI_PROVIDER=gemini`, `openai`, or `openai-compatible`. For a self-hosted compatible server, configure `OPENAI_BASE_URL` and `OPENAI_MODEL`; its endpoint must be reachable from the NAX backend host.
 3. Set the matching provider key on the server.
 4. Run `npm install`, `npm test`, then `npm start`.
 
