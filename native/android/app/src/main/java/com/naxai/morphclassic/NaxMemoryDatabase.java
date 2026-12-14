@@ -27,13 +27,18 @@ public class NaxMemoryDatabase extends SQLiteOpenHelper {
             this.id=id; this.content=content; this.createdAt=createdAt;
         }
     }
-    public NaxMemoryDatabase(Context context) { super(context, DB_NAME, null, 1); }
+    public NaxMemoryDatabase(Context context) { super(context, DB_NAME, null, 2); }
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE memories (id TEXT PRIMARY KEY, iv BLOB NOT NULL, ciphertext BLOB NOT NULL, created_at INTEGER NOT NULL)");
         db.execSQL("CREATE INDEX memories_created_at_idx ON memories(created_at DESC)");
+        db.execSQL("CREATE TABLE chat_history (id TEXT PRIMARY KEY, role TEXT NOT NULL, iv BLOB NOT NULL, ciphertext BLOB NOT NULL, created_at INTEGER NOT NULL)");
+        db.execSQL("CREATE INDEX chat_history_created_at_idx ON chat_history(created_at DESC)");
     }
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        // Keep old encrypted records; add explicit migrations when the schema changes.
+        if (oldVersion < 2) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS chat_history (id TEXT PRIMARY KEY, role TEXT NOT NULL, iv BLOB NOT NULL, ciphertext BLOB NOT NULL, created_at INTEGER NOT NULL)");
+            db.execSQL("CREATE INDEX IF NOT EXISTS chat_history_created_at_idx ON chat_history(created_at DESC)");
+        }
     }
     public synchronized String save(String content) throws Exception {
         String id=UUID.randomUUID().toString(); long now=System.currentTimeMillis();
@@ -62,6 +67,52 @@ public class NaxMemoryDatabase extends SQLiteOpenHelper {
         } finally { c.close(); }
         return result;
     }
+    public synchronized String saveChatMessage(String role, String content) throws Exception {
+        if (!"user".equals(role) && !"assistant".equals(role)) throw new IllegalArgumentException("Invalid chat role.");
+        if (content == null || content.trim().isEmpty() || content.length() > 12000) throw new IllegalArgumentException("Invalid chat message.");
+        String id=UUID.randomUUID().toString();
+        long now=System.currentTimeMillis();
+        Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.ENCRYPT_MODE,getKey());
+        byte[] encrypted=cipher.doFinal(content.getBytes(StandardCharsets.UTF_8));
+        ContentValues values=new ContentValues();
+        values.put("id",id); values.put("role",role);
+        values.put("iv",cipher.getIV()); values.put("ciphertext",encrypted); values.put("created_at",now);
+        SQLiteDatabase db=getWritableDatabase();
+        db.insertOrThrow("chat_history",null,values);
+        db.execSQL("DELETE FROM chat_history WHERE id NOT IN (SELECT id FROM chat_history ORDER BY created_at DESC LIMIT 200)");
+        return id;
+    }
+
+    public synchronized List<ChatItem> listChatMessages(int requestedLimit) throws Exception {
+        int limit=Math.max(1,Math.min(requestedLimit,200));
+        List<ChatItem> result=new ArrayList<>();
+        Cursor cursor=getReadableDatabase().query("chat_history",
+            new String[]{"id","role","iv","ciphertext","created_at"},null,null,null,null,
+            "created_at ASC",String.valueOf(limit));
+        try {
+            while(cursor.moveToNext()) {
+                Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
+                cipher.init(Cipher.DECRYPT_MODE,getKey(),new GCMParameterSpec(128,cursor.getBlob(2)));
+                String content=new String(cipher.doFinal(cursor.getBlob(3)),StandardCharsets.UTF_8);
+                result.add(new ChatItem(cursor.getString(0),cursor.getString(1),content,cursor.getLong(4)));
+            }
+        } finally { cursor.close(); }
+        return result;
+    }
+
+    public synchronized void clearChatMessages() {
+        getWritableDatabase().delete("chat_history",null,null);
+    }
+
+    public static final class ChatItem {
+        public final String id, role, content;
+        public final long createdAt;
+        ChatItem(String id,String role,String content,long createdAt) {
+            this.id=id; this.role=role; this.content=content; this.createdAt=createdAt;
+        }
+    }
+
     public synchronized boolean delete(String id) {
         return getWritableDatabase().delete("memories","id=?",new String[]{id})>0;
     }
