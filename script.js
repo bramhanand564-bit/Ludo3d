@@ -11,7 +11,7 @@ function toast(message){toastNode.textContent=message;toastNode.classList.add("s
 function mood(value,label){bot.dataset.mood=value;if(label)document.getElementById("bot-state-label").textContent="MORPHCLASSIC · "+label.toUpperCase()}
 function setForm(form,announce){if(!names[form])form="classic";bot.dataset.form=form;put("nax-form",form);document.getElementById("form-caption").textContent=captions[form];document.getElementById("settings-form-name").textContent=names[form];document.getElementById("selected-form-label").textContent="Selected: "+names[form];document.querySelectorAll(".shape-choice").forEach(function(b){b.classList.toggle("selected",b.dataset.form===form)});if(announce)toast(names[form]+" activated")}
 function setTheme(theme,announce){if(["neo","purple","cyan","sunset","light"].indexOf(theme)<0)theme="neo";root.dataset.theme=theme;put("nax-theme",theme);document.querySelectorAll(".theme-option").forEach(function(b){b.classList.toggle("selected",b.dataset.theme===theme)});if(announce)toast("Theme changed")}
-function navigate(name){const target=document.getElementById("screen-"+name);if(!target)return;document.querySelectorAll(".screen").forEach(function(s){s.classList.remove("active")});target.classList.add("active");document.querySelectorAll(".nav-item").forEach(function(b){b.classList.toggle("active",b.dataset.screen===name)});if(name==="more"){refreshMemories();renderReminders();refreshDocuments();}window.scrollTo({top:0,behavior:"smooth"})}
+function navigate(name){const target=document.getElementById("screen-"+name);if(!target)return;document.querySelectorAll(".screen").forEach(function(s){s.classList.remove("active")});target.classList.add("active");document.querySelectorAll(".nav-item").forEach(function(b){b.classList.toggle("active",b.dataset.screen===name)});if(name==="more"){refreshMemories();refreshReminders();refreshDocuments();}window.scrollTo({top:0,behavior:"smooth"})}
 function openMorph(){modal.classList.remove("hidden")}
 function closeMorph(){modal.classList.add("hidden")}
 function addBubble(text,type){const row=document.createElement("div");row.className="chat-row "+(type==="user"?"user-row":"bot-row");const avatar=document.createElement("span");avatar.className="chat-avatar";avatar.textContent=type==="user"?"You":"N";const bubble=document.createElement("div");bubble.className="bubble "+(type==="user"?"user-bubble":"bot-bubble");bubble.textContent=text;const time=document.createElement("span");time.className="bubble-time";time.textContent="Just now";bubble.appendChild(time);row.appendChild(avatar);row.appendChild(bubble);chatMessages.appendChild(row);chatMessages.scrollTop=chatMessages.scrollHeight}
@@ -159,10 +159,52 @@ async function clearEncryptedChat(){if(!window.confirm("Clear all saved NAX chat
 async function sendChat(text,trackedTaskId){let message=String(text||"").trim();const attached=pendingFile;if(!message&&!attached)return;if(!message&&attached)message="Please summarize and explain the attached document.";let modelMessage=message;if(attached)modelMessage+="\n\nAttached file: "+attached.name+"\n"+attached.content;addBubble(message+(attached?"\n📎 "+attached.name:""),"user");pendingFile=null;const fileStatus=document.getElementById("file-status");if(fileStatus)fileStatus.textContent="No file attached.";document.getElementById("chat-input").value="";history.push({role:"user",content:modelMessage});persistChatMessage("user",modelMessage);if(history.length>20)history.splice(0,history.length-20);const base=backendUrl();if(!base){addBubble("AI is not connected yet. Open More → AI model connection and enter your secure NAX backend URL. Do not paste an API key here.","bot");if(trackedTaskId)updateTrackedTask(trackedTaskId,"failed","Backend is not connected. Add the server URL and private token in More.",0);mood("idle","not connected");return}mood("thinking","thinking");try{const response=await fetch(base+"/api/v1/chat",{method:"POST",headers:await backendAuthHeaders({"Content-Type":"application/json","Accept":"application/json"}),body:JSON.stringify({messages:history.slice(-16),memoryContext:await getOptInMemoryContext(message)})});const data=await response.json().catch(function(){return {}});if(!response.ok)throw new Error(data.error||("AI request failed ("+response.status+")."));const reply=String(data.reply||"").trim();if(!reply)throw new Error("The AI server returned an empty response.");history.push({role:"assistant",content:reply});persistChatMessage("assistant",reply);addBubble(reply,"bot");if(trackedTaskId)updateTrackedTask(trackedTaskId,"review","AI response is ready in Chat. Review the answer and decide the next step.",80);mood("happy","ready")}catch(error){addBubble("I could not reach the AI service: "+error.message+" Check the backend URL and server provider configuration.","bot");if(trackedTaskId)updateTrackedTask(trackedTaskId,"failed","AI request failed: "+error.message,0);mood("idle","connection error")}}
 async function startVoiceInput(){const bridge=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.NaxBridge;try{if(bridge&&bridge.listen){const result=await bridge.listen({language:"en-IN"});document.getElementById("chat-input").value=result.transcript||"";document.getElementById("chat-input").focus();if(result.transcript)toast("Voice captured · review before sending");return}const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Recognition){toast("Voice input is not supported in this browser. Use the native Android app.");return}const recognition=new Recognition();recognition.lang="en-IN";recognition.interimResults=false;recognition.maxAlternatives=1;recognition.onresult=function(event){const transcript=event.results&&event.results[0]&&event.results[0][0]?event.results[0][0].transcript:"";document.getElementById("chat-input").value=transcript;document.getElementById("chat-input").focus();toast("Voice captured · review before sending")};recognition.onerror=function(event){toast("Voice input error: "+event.error)};recognition.start()}catch(error){toast(error.message||"Voice input failed")}}
 function nativeBridge(){return window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.NaxBridge?window.Capacitor.Plugins.NaxBridge:null}
-function loadReminders(){try{const value=JSON.parse(get("nax-reminders","[]"));return Array.isArray(value)?value:[]}catch(error){return []}}
-function saveReminders(items){put("nax-reminders",JSON.stringify(items))}
-function renderReminders(){const list=document.getElementById("reminder-list");if(!list)return;const items=loadReminders();list.replaceChildren();if(!items.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No scheduled reminders saved in this app yet.";list.appendChild(empty);return}items.forEach(function(item){const card=document.createElement("article");card.className="task-list-card";const title=document.createElement("strong");title.textContent=item.title;const detail=document.createElement("p");detail.textContent=item.body+" · Due "+new Date(item.dueAt).toLocaleString()+(item.repeatMinutes>0?" · Repeat: "+(item.repeatMinutes===15?"15 min":item.repeatMinutes===60?"hourly":item.repeatMinutes===1440?"daily":item.repeatMinutes===10080?"weekly":item.repeatMinutes+" min"):" · Once");const cancel=document.createElement("button");cancel.type="button";cancel.className="text-button";cancel.dataset.action="reminder-cancel";cancel.dataset.reminderId=item.id;cancel.textContent="Cancel reminder";card.append(title,detail,cancel);list.appendChild(card)})}
-async function cancelNativeReminder(id){const items=loadReminders(),target=items.find(function(item){return item.id===id});if(!target)return;if(!window.confirm("Cancel this reminder?"))return;const bridge=nativeBridge();if(!bridge)return;try{await bridge.cancelReminder({id:id});saveReminders(items.filter(function(item){return item.id!==id}));renderReminders();toast("Reminder cancelled")}catch(error){toast(error.message||"Could not cancel reminder")}}
+let reminderItems=[];
+function renderReminders(){
+  const list=document.getElementById("reminder-list");if(!list)return;
+  list.replaceChildren();
+  if(!reminderItems.length){
+    const empty=document.createElement("p");empty.className="muted";
+    empty.textContent="No scheduled reminders saved on this device.";
+    list.appendChild(empty);return;
+  }
+  reminderItems.forEach(function(item){
+    const card=document.createElement("article");card.className="task-list-card";
+    const title=document.createElement("strong");title.textContent=item.title||"NAX reminder";
+    const detail=document.createElement("p");
+    const repeat=Number(item.repeatMinutes)||0;
+    const repeatLabel=repeat>0?(repeat===15?"15 min":repeat===60?"hourly":repeat===1440?"daily":repeat===10080?"weekly":repeat+" min"):"Once";
+    detail.textContent=(item.body||"")+" · Due "+new Date(item.dueAt||Date.now()).toLocaleString()+" · "+repeatLabel;
+    const cancel=document.createElement("button");cancel.type="button";cancel.className="text-button";
+    cancel.dataset.action="reminder-cancel";cancel.dataset.reminderId=item.id;
+    cancel.textContent="Cancel reminder";
+    card.append(title,detail,cancel);list.appendChild(card);
+  });
+}
+async function refreshReminders(){
+  const bridge=nativeBridge();
+  if(!bridge||!bridge.listReminders){reminderItems=[];renderReminders();return}
+  try{
+    const result=await bridge.listReminders({limit:200});
+    reminderItems=(result.items||[]).map(function(row){
+      try{return Object.assign({id:row.id},JSON.parse(row.payload))}catch(error){return null}
+    }).filter(Boolean);
+  }catch(error){
+    toast("Could not load encrypted reminders");
+    reminderItems=[];
+  }
+  renderReminders();
+}
+async function cancelNativeReminder(id){
+  if(!id)return;
+  if(!window.confirm("Cancel this reminder?"))return;
+  const bridge=nativeBridge();if(!bridge)return;
+  try{
+    await bridge.cancelReminder({id:id});
+    await refreshReminders();
+    toast("Reminder cancelled");
+  }catch(error){toast(error.message||"Could not cancel reminder")}
+}
 async function scheduleNativeReminder(){
   const bridge=nativeBridge();
   if(!bridge||!bridge.scheduleReminder){toast("Reminder scheduling requires the native Android app");return}
@@ -176,10 +218,10 @@ async function scheduleNativeReminder(){
   try{
     const repeat=Number(document.getElementById("reminder-repeat").value||0);
     const reminderId="nax-reminder-"+Date.now()+"-"+Math.random().toString(36).slice(2,10);const result=await bridge.scheduleReminder({id:reminderId,title:title,body:body,delayMinutes:delay,repeatMinutes:repeat});
-    const items=loadReminders();items.push({id:result.id,title:title,body:body,dueAt:Date.now()+delay*60000,repeatMinutes:repeat});saveReminders(items);
+    
     document.getElementById("reminder-title").value="";document.getElementById("reminder-body").value="";
     status.textContent="Scheduled on this device · "+delay+" minute(s).";
-    renderReminders();toast("NAX reminder scheduled");
+    await refreshReminders();toast("NAX reminder scheduled");
   }catch(error){status.textContent="Could not schedule: "+(error.message||"unknown error");toast(error.message||"Reminder scheduling failed")}
 }
 async function refreshMemories(){const list=document.getElementById("memory-list");if(!list)return;const bridge=nativeBridge();if(!bridge){list.textContent="Encrypted memory vault is available in the Android APK.";return}try{const result=await bridge.listMemories({limit:50});list.replaceChildren();if(!result.items||!result.items.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No saved memories yet.";list.appendChild(empty);return}result.items.forEach(function(item){const card=document.createElement("article");card.className="task-list-card";const body=document.createElement("p");body.textContent=item.content;const meta=document.createElement("small");meta.textContent=new Date(item.createdAt).toLocaleString();const del=document.createElement("button");del.type="button";del.className="text-button";del.dataset.action="memory-delete";del.dataset.memoryId=item.id;del.textContent="Delete";card.append(body,meta,del);list.appendChild(card)})}catch(error){list.textContent="Could not read memory vault: "+(error.message||"unknown error")}}

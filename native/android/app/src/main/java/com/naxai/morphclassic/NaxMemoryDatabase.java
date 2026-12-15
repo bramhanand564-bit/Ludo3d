@@ -31,7 +31,7 @@ public class NaxMemoryDatabase extends SQLiteOpenHelper {
             this.id=id; this.content=content; this.createdAt=createdAt;
         }
     }
-    public NaxMemoryDatabase(Context context) { super(context, DB_NAME, null, 5); }
+    public NaxMemoryDatabase(Context context) { super(context, DB_NAME, null, 6); }
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE memories (id TEXT PRIMARY KEY, iv BLOB NOT NULL, ciphertext BLOB NOT NULL, created_at INTEGER NOT NULL)");
         db.execSQL("CREATE INDEX memories_created_at_idx ON memories(created_at DESC)");
@@ -42,6 +42,8 @@ public class NaxMemoryDatabase extends SQLiteOpenHelper {
         db.execSQL("CREATE INDEX task_records_updated_at_idx ON task_records(updated_at DESC)");
         db.execSQL("CREATE TABLE documents (id TEXT PRIMARY KEY, name TEXT NOT NULL, mime_type TEXT NOT NULL, iv BLOB NOT NULL, ciphertext BLOB NOT NULL, created_at INTEGER NOT NULL)");
         db.execSQL("CREATE INDEX documents_created_at_idx ON documents(created_at DESC)");
+        db.execSQL("CREATE TABLE reminder_records (id TEXT PRIMARY KEY, iv BLOB NOT NULL, ciphertext BLOB NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)");
+        db.execSQL("CREATE INDEX reminder_records_updated_at_idx ON reminder_records(updated_at DESC)");
     }
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
         if (oldVersion < 2) {
@@ -58,6 +60,10 @@ public class NaxMemoryDatabase extends SQLiteOpenHelper {
         if (oldVersion < 5) {
             db.execSQL("CREATE TABLE IF NOT EXISTS documents (id TEXT PRIMARY KEY, name TEXT NOT NULL, mime_type TEXT NOT NULL, iv BLOB NOT NULL, ciphertext BLOB NOT NULL, created_at INTEGER NOT NULL)");
             db.execSQL("CREATE INDEX IF NOT EXISTS documents_created_at_idx ON documents(created_at DESC)");
+        }
+        if (oldVersion < 6) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS reminder_records (id TEXT PRIMARY KEY, iv BLOB NOT NULL, ciphertext BLOB NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)");
+            db.execSQL("CREATE INDEX IF NOT EXISTS reminder_records_updated_at_idx ON reminder_records(updated_at DESC)");
         }
     }
     public synchronized String save(String content) throws Exception {
@@ -187,6 +193,54 @@ public class NaxMemoryDatabase extends SQLiteOpenHelper {
 
     public synchronized int clearDocuments() {
         return getWritableDatabase().delete("documents",null,null);
+    }
+
+    public static final class ReminderItem {
+        public final String id,payload;
+        public final long createdAt,updatedAt;
+        ReminderItem(String id,String payload,long createdAt,long updatedAt) {
+            this.id=id; this.payload=payload; this.createdAt=createdAt; this.updatedAt=updatedAt;
+        }
+    }
+
+    public synchronized void saveReminderRecord(String id,String payload) throws Exception {
+        if(id==null || !id.matches("[A-Za-z0-9._-]{8,100}") || payload==null || payload.length()>2000)
+            throw new IllegalArgumentException("Invalid reminder record.");
+        Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.ENCRYPT_MODE,getKey());
+        byte[] encrypted=cipher.doFinal(payload.getBytes(StandardCharsets.UTF_8));
+        long now=System.currentTimeMillis();
+        ContentValues values=new ContentValues();
+        values.put("id",id); values.put("iv",cipher.getIV()); values.put("ciphertext",encrypted);
+        values.put("created_at",now); values.put("updated_at",now);
+        SQLiteDatabase database=getWritableDatabase();
+        database.insertWithOnConflict("reminder_records",null,values,SQLiteDatabase.CONFLICT_REPLACE);
+        database.execSQL("DELETE FROM reminder_records WHERE id NOT IN (SELECT id FROM reminder_records ORDER BY updated_at DESC LIMIT 200)");
+    }
+
+    public synchronized List<ReminderItem> listReminderRecords(int requestedLimit) throws Exception {
+        int limit=Math.max(1,Math.min(requestedLimit,200));
+        List<ReminderItem> result=new ArrayList<>();
+        Cursor cursor=getReadableDatabase().query("reminder_records",
+            new String[]{"id","iv","ciphertext","created_at","updated_at"},null,null,null,null,
+            "updated_at DESC",String.valueOf(limit));
+        try {
+            while(cursor.moveToNext()) {
+                Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
+                cipher.init(Cipher.DECRYPT_MODE,getKey(),new GCMParameterSpec(128,cursor.getBlob(1)));
+                String payload=new String(cipher.doFinal(cursor.getBlob(2)),StandardCharsets.UTF_8);
+                result.add(new ReminderItem(cursor.getString(0),payload,cursor.getLong(3),cursor.getLong(4)));
+            }
+        } finally { cursor.close(); }
+        return result;
+    }
+
+    public synchronized boolean deleteReminderRecord(String id) {
+        return getWritableDatabase().delete("reminder_records","id=?",new String[]{id})>0;
+    }
+
+    public synchronized int clearReminderRecords() {
+        return getWritableDatabase().delete("reminder_records",null,null);
     }
 
     public synchronized void saveSecret(String name, String value) throws Exception {

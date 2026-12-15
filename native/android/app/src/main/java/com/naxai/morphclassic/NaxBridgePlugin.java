@@ -97,6 +97,32 @@ public class NaxBridgePlugin extends Plugin {
         });
     }
 
+    @PluginMethod public void listReminders(PluginCall call) {
+        try {
+            if(memoryDb==null) memoryDb=new NaxMemoryDatabase(getContext());
+            List<NaxMemoryDatabase.ReminderItem> items=memoryDb.listReminderRecords(call.getInt("limit",100));
+            JSArray array=new JSArray();
+            for(NaxMemoryDatabase.ReminderItem item:items) {
+                JSObject row=new JSObject();
+                row.put("id",item.id); row.put("payload",item.payload);
+                row.put("createdAt",item.createdAt); row.put("updatedAt",item.updatedAt);
+                array.put(row);
+            }
+            JSObject result=new JSObject(); result.put("items",array); call.resolve(result);
+        } catch(Exception error) { call.reject("Could not read encrypted reminders.",error); }
+    }
+
+    @PluginMethod public void clearReminders(PluginCall call) {
+        try {
+            if(memoryDb==null) memoryDb=new NaxMemoryDatabase(getContext());
+            List<NaxMemoryDatabase.ReminderItem> items=memoryDb.listReminderRecords(200);
+            WorkManager manager=WorkManager.getInstance(getContext());
+            for(NaxMemoryDatabase.ReminderItem item:items) manager.cancelUniqueWork("nax-reminder-"+item.id);
+            int deleted=memoryDb.clearReminderRecords();
+            JSObject result=new JSObject(); result.put("deletedCount",deleted); call.resolve(result);
+        } catch(Exception error) { call.reject("Could not clear encrypted reminders.",error); }
+    }
+
     @PluginMethod public void scheduleReminder(PluginCall call) {
         String title = call.getString("title");
         String body = call.getString("body");
@@ -144,6 +170,19 @@ public class NaxBridgePlugin extends Plugin {
 
     private void enqueueReminder(PluginCall call, String id, String title, String body, int delayMinutes, int repeatMinutes) {
         Data input = new Data.Builder().putString("title", title).putString("body", body).build();
+        try {
+            if(memoryDb==null) memoryDb=new NaxMemoryDatabase(getContext());
+            org.json.JSONObject record=new org.json.JSONObject();
+            record.put("title",title);
+            record.put("body",body);
+            record.put("delayMinutes",delayMinutes);
+            record.put("repeatMinutes",repeatMinutes);
+            record.put("dueAt",System.currentTimeMillis()+TimeUnit.MINUTES.toMillis(delayMinutes));
+            memoryDb.saveReminderRecord(id,record.toString());
+        } catch(Exception error) {
+            call.reject("Could not encrypt reminder details on this device.",error);
+            return;
+        }
         WorkManager manager = WorkManager.getInstance(getContext());
         if (repeatMinutes > 0) {
             androidx.work.PeriodicWorkRequest request = new androidx.work.PeriodicWorkRequest.Builder(
@@ -169,6 +208,13 @@ public class NaxBridgePlugin extends Plugin {
         String id = call.getString("id");
         if (id == null || id.trim().isEmpty()) { call.reject("Reminder id is required."); return; }
         WorkManager.getInstance(getContext()).cancelUniqueWork("nax-reminder-" + id);
+        try {
+            if(memoryDb==null) memoryDb=new NaxMemoryDatabase(getContext());
+            memoryDb.deleteReminderRecord(id);
+        } catch(Exception error) {
+            call.reject("Work was cancelled, but the encrypted reminder record could not be deleted.",error);
+            return;
+        }
         JSObject result = new JSObject();
         result.put("cancelled", true);
         call.resolve(result);
