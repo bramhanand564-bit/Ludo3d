@@ -99,8 +99,9 @@ object NaxLocalLlmManager {
             try {
                 runBlocking {
                     val output = StringBuilder()
-                    conversation.sendMessageAsync(prompt).collect { chunk ->
-                        output.append(chunk.toString())
+                    conversation.sendMessageStream(prompt).collect { message ->
+                        // LiteRT-LM emits a final metadata-only message to end the turn.
+                        if (message.finishReason == null) output.append(message.toString())
                     }
                     output.toString().trim()
                 }.also {
