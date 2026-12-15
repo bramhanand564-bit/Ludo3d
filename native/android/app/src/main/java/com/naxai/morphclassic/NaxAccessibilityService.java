@@ -72,10 +72,25 @@ public class NaxAccessibilityService extends AccessibilityService {
         void onFailure(String message);
     }
 
+    private static boolean containsSensitiveNode(AccessibilityNodeInfo node) {
+        if(node==null) return false;
+        if(isSensitiveNode(node)) return true;
+        for(int index=0;index<node.getChildCount();index++) {
+            AccessibilityNodeInfo child=node.getChild(index);
+            if(child!=null && containsSensitiveNode(child)) return true;
+        }
+        return false;
+    }
+
     public static void captureScreen(ScreenshotCallback callback) {
         NaxAccessibilityService service = instance;
         if (service == null) { callback.onFailure("NAX Accessibility is not connected."); return; }
         if (Build.VERSION.SDK_INT < 30) { callback.onFailure("Screen capture through Accessibility requires Android 11 or newer."); return; }
+        AccessibilityNodeInfo visibleRoot=service.getRootInActiveWindow();
+        if(visibleRoot!=null && containsSensitiveNode(visibleRoot)) {
+            callback.onFailure("Screen capture blocked because a password, PIN or verification-code field appears to be visible. Close that screen first.");
+            return;
+        }
         try {
             service.takeScreenshot(Display.DEFAULT_DISPLAY, service.getMainExecutor(),
                 new AccessibilityService.TakeScreenshotCallback() {
@@ -152,6 +167,8 @@ public class NaxAccessibilityService extends AccessibilityService {
         if(inputClass==InputType.TYPE_CLASS_NUMBER &&
             variation==InputType.TYPE_NUMBER_VARIATION_PASSWORD) return true;
         StringBuilder metadata=new StringBuilder();
+        CharSequence text=node.getText();
+        if(text!=null) metadata.append(text).append(' ');
         CharSequence description=node.getContentDescription();
         if(description!=null) metadata.append(description).append(' ');
         String viewId=node.getViewIdResourceName();
