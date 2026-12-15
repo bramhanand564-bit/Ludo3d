@@ -264,16 +264,9 @@ async function extractUploadedDocument(fileName,mimeType,base64){
     const result=await mammoth.extractRawText({buffer});
     extracted=String(result.value||"");
   }else{
-    const XLSX=require("xlsx");
-    const workbook=XLSX.read(buffer,{type:"buffer",cellDates:false,bookVBA:false});
-    const sections=[];
-    for(const sheetName of workbook.SheetNames.slice(0,10)){
-      const sheet=workbook.Sheets[sheetName];
-      if(!sheet)continue;
-      const csv=XLSX.utils.sheet_to_csv(sheet,{blankrows:false});
-      sections.push("SHEET: "+sheetName+"\n"+csv);
-    }
-    extracted=sections.join("\n\n");
+    const readXlsxFile=require("read-excel-file/node");
+    const rows=await readXlsxFile(buffer);
+    extracted=rows.map(row=>row.map(value=>value==null?"":String(value)).join("\t")).join("\n");
   }
   extracted=extracted.replace(/\u0000/g,"").trim();
   if(!extracted)

@@ -20,6 +20,6 @@
     "zod": "^3.24.2",
     "pdf-parse": "2.4.5",
     "mammoth": "1.13.1",
-    "xlsx": "0.20.3"
+    "read-excel-file": "9.3.25"
   }
 }
