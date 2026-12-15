@@ -107,3 +107,17 @@ test("API client check accepts the correct bearer token",async()=>{
     assert.equal(body.status,"authorized");
   }finally{await new Promise(resolve=>server.close(resolve));}
 });
+
+test("Responses output parser joins text output parts",()=>{
+  const {extractResponsesText}=require("../src/server");
+  const value=extractResponsesText({output:[
+    {content:[{type:"output_text",text:"Hello"}]},
+    {content:[{type:"output_text",text:"NAX"}]}
+  ]});
+  assert.equal(value,"Hello\\nNAX");
+});
+
+test("Responses output parser handles top-level output_text",()=>{
+  const {extractResponsesText}=require("../src/server");
+  assert.equal(extractResponsesText({output_text:"  Ready  "}),"Ready");
+});

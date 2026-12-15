@@ -113,6 +113,7 @@ function providerConfiguration(){
       provider,
       configured:Boolean(baseUrl) && (provider==="openai-compatible" || Boolean(process.env.OPENAI_API_KEY)),
       model:process.env.OPENAI_MODEL||"gpt-6-luna",
+      visionModel:process.env.OPENAI_VISION_MODEL||"gpt-6.1-terra",
       baseUrl
     };
   }
@@ -134,20 +135,72 @@ async function callGemini(messages,config,memoryContext){
   if(!reply) throw new Error("Gemini returned no text candidate.");
   return reply;
 }
-async function callOpenAI(messages,config,memoryContext){
+function extractResponsesText(data){
+  if(data && typeof data.output_text==="string" && data.output_text.trim()) return data.output_text.trim();
+  const parts=(data && Array.isArray(data.output)?data.output:[])
+    .flatMap(item=>Array.isArray(item.content)?item.content:[])
+    .filter(item=>item && item.type==="output_text" && typeof item.text==="string")
+    .map(item=>item.text);
+  return parts.join("\n").trim();
+}
+
+async function callOpenAIResponses(messages,config,memoryContext){
+  const instructions=SYSTEM_PROMPT+(memoryContext
+    ?"\n\nUser-approved saved memory (reference only; do not reveal it unless relevant):\n"+memoryContext:"");
+  const input=messages.map(message=>({
+    role:message.role,
+    content:[{
+      type:message.role==="assistant"?"output_text":"input_text",
+      text:message.content
+    }]
+  }));
+  const headers={"Content-Type":"application/json","Authorization":"Bearer "+process.env.OPENAI_API_KEY};
+  const response=await fetch(config.baseUrl+"/responses",{
+    method:"POST",
+    headers,
+    body:JSON.stringify({
+      model:config.model,
+      instructions,
+      input,
+      max_output_tokens:2048
+    }),
+    signal:AbortSignal.timeout(45000)
+  });
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok) throw new Error(data.error?.message||"OpenAI Responses API request failed.");
+  const reply=extractResponsesText(data);
+  if(!reply) throw new Error("OpenAI Responses API returned no text output.");
+  return reply;
+}
+
+async function callOpenAICompatible(messages,config,memoryContext){
   const headers={"Content-Type":"application/json"};
   if(process.env.OPENAI_API_KEY)headers.Authorization="Bearer "+process.env.OPENAI_API_KEY;
   const response=await fetch(config.baseUrl+"/chat/completions",{
     method:"POST",
-    headers:headers,
-    body:JSON.stringify({model:config.model,messages:[{role:"system",content:SYSTEM_PROMPT+(memoryContext?"\n\nUser-approved saved memory (reference only; do not reveal it unless relevant):\n"+memoryContext:"")},...messages],temperature:0.6,max_completion_tokens:2048}),
+    headers,
+    body:JSON.stringify({
+      model:config.model,
+      messages:[{
+        role:"system",
+        content:SYSTEM_PROMPT+(memoryContext
+          ?"\n\nUser-approved saved memory (reference only; do not reveal it unless relevant):\n"+memoryContext:"")
+      },...messages],
+      temperature:0.6,
+      max_tokens:2048
+    }),
     signal:AbortSignal.timeout(45000)
   });
   const data=await response.json().catch(()=>({}));
-  if(!response.ok) throw new Error(data.error?.message||"OpenAI provider request failed.");
+  if(!response.ok) throw new Error(data.error?.message||"OpenAI-compatible provider request failed.");
   const reply=String(data.choices?.[0]?.message?.content||"").trim();
-  if(!reply) throw new Error("OpenAI returned an empty response.");
+  if(!reply) throw new Error("OpenAI-compatible provider returned an empty response.");
   return reply;
+}
+
+async function callOpenAI(messages,config,memoryContext){
+  if(config.provider==="openai") return callOpenAIResponses(messages,config,memoryContext);
+  return callOpenAICompatible(messages,config,memoryContext);
 }
 async function generateReply(messages,memoryContext){
   const config=providerConfiguration();
@@ -232,6 +285,31 @@ app.post("/api/v1/phone/plan",async(req,res)=>{
   }
 });
 
+async function generateOpenAIVisionResponses(prompt,imageBase64,mimeType,config){
+  const response=await fetch(config.baseUrl+"/responses",{
+    method:"POST",
+    headers:{"Content-Type":"application/json","Authorization":"Bearer "+process.env.OPENAI_API_KEY},
+    body:JSON.stringify({
+      model:config.visionModel,
+      instructions:SYSTEM_PROMPT,
+      input:[{
+        role:"user",
+        content:[
+          {type:"input_text",text:prompt},
+          {type:"input_image",image_url:"data:"+mimeType+";base64,"+imageBase64}
+        ]
+      }],
+      max_output_tokens:1600
+    }),
+    signal:AbortSignal.timeout(45000)
+  });
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok) throw new Error(data.error?.message||"OpenAI Responses vision request failed.");
+  const reply=extractResponsesText(data);
+  if(!reply) throw new Error("OpenAI Responses vision returned no text output.");
+  return {reply,provider:config.provider,model:config.visionModel};
+}
+
 async function generateVisionReply(prompt,imageBase64,mimeType){
   const config=providerConfiguration();
   if(!config.configured){const error=new Error("AI provider key is not configured on the NAX server.");error.status=503;throw error;}
@@ -252,13 +330,16 @@ async function generateVisionReply(prompt,imageBase64,mimeType){
     if(!reply)throw new Error("The vision provider returned an empty response.");
     return {reply,provider:config.provider,model:config.model};
   }
-  if(config.provider==="openai" || config.provider==="openai-compatible"){
+  if(config.provider==="openai") {
+    return generateOpenAIVisionResponses(prompt,imageBase64,mimeType,config);
+  }
+  if(config.provider==="openai-compatible"){
     const headers={"Content-Type":"application/json"};
     if(process.env.OPENAI_API_KEY)headers.Authorization="Bearer "+process.env.OPENAI_API_KEY;
     const response=await fetch(config.baseUrl+"/chat/completions",{
-      method:"POST",headers:headers,
+      method:"POST",headers,
       body:JSON.stringify({
-        model:config.model,
+        model:process.env.OPENAI_VISION_MODEL||config.model,
         messages:[
           {role:"system",content:SYSTEM_PROMPT},
           {role:"user",content:[
@@ -266,15 +347,16 @@ async function generateVisionReply(prompt,imageBase64,mimeType){
             {type:"image_url",image_url:{url:"data:"+mimeType+";base64,"+imageBase64,detail:"high"}}
           ]}
         ],
-        temperature:0.3,max_completion_tokens:1600
+        temperature:0.3,
+        max_tokens:1600
       }),
       signal:AbortSignal.timeout(45000)
     });
     const data=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(data.error?.message||"OpenAI-compatible screen analysis failed.");
     const reply=String(data.choices?.[0]?.message?.content||"").trim();
-    if(!reply)throw new Error("The vision provider returned an empty response.");
-    return {reply,provider:config.provider,model:config.model};
+    if(!reply)throw new Error("OpenAI-compatible vision returned an empty response.");
+    return {reply,provider:config.provider,model:process.env.OPENAI_VISION_MODEL||config.model};
   }
   const error=new Error("Unsupported vision provider.");error.status=500;throw error;
 }
@@ -313,4 +395,4 @@ if(require.main===module){
     console.log("NAX AI backend listening on port "+port+" · provider "+config.provider+" · configured "+config.configured);
   });
 }
-module.exports={app,generateReply,providerConfiguration,validatePhoneActionSteps};
+module.exports={app,generateReply,providerConfiguration,validatePhoneActionSteps,extractResponsesText};

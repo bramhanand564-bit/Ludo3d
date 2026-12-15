@@ -4,7 +4,7 @@ NAX AI is being developed as a real Android personal assistant, not a static moc
 
 ## Added in this development pass
 - Live chat client that calls a configurable NAX backend. Demo-generated assistant replies have been removed.
-- Server-side Gemini/OpenAI provider routing protected by a server-side bearer token. Provider keys stay in backend environment variables.
+- Server-side Gemini/OpenAI provider routing protected by a server-side bearer token; official OpenAI requests use the Responses API while OpenAI-compatible hosts use Chat Completions. Provider keys stay in backend environment variables.
 - Native Android Capacitor bridge and explicit Accessibility settings handoff.
 - Accessibility foundation for visible non-password UI labels, explicit text-target clicks, normalized 0–1000 coordinate gestures scaled to the live display size, Back action and app launch.
 - Local encrypted memory, chat history and task history using SQLite and Android Keystore AES-GCM; chat history is capped at the newest 200 messages and task history at the newest 100 records. After an app restart, tasks that were still running or awaiting approval become `INTERRUPTED`; NAX never resumes phone actions automatically.
