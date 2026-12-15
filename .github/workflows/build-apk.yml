@@ -30,6 +30,7 @@ jobs:
       - name: Validate JavaScript, Python and resource XML
         run: |
           node --check script.js
+          node --check sw.js
           node --check server/src/server.js
           python3 -m py_compile scripts/prepare_android.py
           python3 - <<'PY'
