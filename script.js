@@ -361,6 +361,7 @@ async function requestPhonePlan(){
     }
     const labels=steps.map(function(step,index){
       if(step.type==="launch_app") return String(index+1)+". Open "+step.packageName;
+      if(step.type==="open_url") return String(index+1)+". Open HTTPS page "+step.url;
       if(step.type==="read_screen") return String(index+1)+". Read visible screen labels locally";
       if(step.type==="click_text") return String(index+1)+'. Tap visible label "'+step.text+'"';
       if(step.type==="tap_normalized") return String(index+1)+'. Tap "'+step.target+'" at normalized position ('+step.x+', '+step.y+')';
@@ -388,6 +389,10 @@ async function requestPhonePlan(){
       if(step.type==="launch_app"){
         await bridge.launchApp({packageName:step.packageName});
         addBubble("Opened "+step.packageName,"bot");
+      }else if(step.type==="open_url"){
+        const result=await bridge.openUrl({url:step.url});
+        if(!result.opened) throw new Error("Android did not open the requested HTTPS page.");
+        addBubble("Opened "+step.url+" in the Android browser.","bot");
       }else if(step.type==="read_screen"){
         const screen=await bridge.getVisibleScreenText();
         addBubble("Visible screen text (shown locally only):\n"+(screen.text||"No readable labels found."),"bot");

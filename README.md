@@ -36,7 +36,7 @@ The native APK exposes Android Accessibility integration only after the user ena
 This is a working development build, not the complete A-to-Z product and not production-ready. Remaining work includes:
 
 - On-device local LLM inference and offline reasoning. Current model inference runs through the configured backend.
-- Full browser automation/navigation and multi-step web sessions. Research currently uses a configured web-search provider and source-backed summaries.
+- Full browser DOM automation/navigation, persistent multi-step web sessions and form handling. Browser Agent can open public HTTPS links and then use approved on-screen actions; Research Agent provides source-backed search summaries.
 - PDF/DOCX/XLSX extraction, binary file handling and general device file management. The encrypted vault currently supports selected text-based files only.
 - Broader phone-task coverage, app-specific adapters, improved per-step visual confirmation and device-specific QA. Current execution is limited to the allowlisted and explicitly approved actions.
 - A true multi-agent runtime with independent specialist workers, shared event bus, durable scheduling and foreground long-running task recovery.

@@ -178,3 +178,17 @@ test("read-excel-file exposes its Node Buffer reader",()=>{
   const {readSheet}=require("read-excel-file/node");
   assert.equal(typeof readSheet,"function");
 });
+
+test("browser action validator allows public HTTPS pages",()=>{
+  assert.equal(validateExternalHttpsUrl("https://example.com/search").ok,true);
+});
+test("browser action validator rejects non-HTTPS and local destinations",()=>{
+  assert.equal(validateExternalHttpsUrl("javascript:alert(1)").ok,false);
+  assert.equal(validateExternalHttpsUrl("http://example.com").ok,false);
+  assert.equal(validateExternalHttpsUrl("https://localhost/admin").ok,false);
+  assert.equal(validateExternalHttpsUrl("https://192.168.1.1/").ok,false);
+});
+test("phone plan allows a valid HTTPS open_url step",()=>{
+  const result=validatePhoneActionSteps([{type:"open_url",url:"https://example.com"}],false);
+  assert.equal(result.ok,true);
+});

@@ -3,6 +3,7 @@ package com.naxai.morphclassic;
 import android.Manifest;
 import android.content.ComponentName;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Build;
 import android.speech.RecognitionListener;
@@ -233,6 +234,28 @@ public class NaxBridgePlugin extends Plugin {
             getContext().startActivity(intent); call.resolve();
         } catch(Exception error) { call.reject("Unable to open Android Accessibility Settings.",error); }
     }
+    @PluginMethod public void openUrl(PluginCall call) {
+        String rawUrl=call.getString("url");
+        if(rawUrl==null || rawUrl.length()>2048) { call.reject("A valid HTTPS URL is required."); return; }
+        try {
+            Uri uri=Uri.parse(rawUrl.trim());
+            String scheme=uri.getScheme(), host=uri.getHost();
+            if(!"https".equalsIgnoreCase(scheme) || host==null || host.trim().isEmpty()
+                || uri.getUserInfo()!=null || host.equalsIgnoreCase("localhost")
+                || host.endsWith(".localhost") || host.endsWith(".local")) {
+                call.reject("Only public HTTPS web addresses can be opened by NAX."); return;
+            }
+            Intent intent=new Intent(Intent.ACTION_VIEW,uri);
+            intent.addCategory(Intent.CATEGORY_BROWSABLE);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if(intent.resolveActivity(getContext().getPackageManager())==null) {
+                call.reject("No browser app is available to open this address."); return;
+            }
+            getContext().startActivity(intent);
+            JSObject result=new JSObject(); result.put("opened",true); call.resolve(result);
+        } catch(Exception error) { call.reject("Could not open the HTTPS address.",error); }
+    }
+
     @PluginMethod public void launchApp(PluginCall call) {
         String packageName=call.getString("packageName");
         if(packageName==null || packageName.trim().isEmpty()) { call.reject("packageName is required."); return; }
