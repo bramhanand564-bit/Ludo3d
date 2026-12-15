@@ -100,7 +100,7 @@ async function scheduleNativeReminder(){
   status.textContent="Requesting Android notification permission and scheduling…";
   try{
     const repeat=Number(document.getElementById("reminder-repeat").value||0);
-    const result=await bridge.scheduleReminder({title:title,body:body,delayMinutes:delay,repeatMinutes:repeat});
+    const reminderId="nax-reminder-"+Date.now()+"-"+Math.random().toString(36).slice(2,10);const result=await bridge.scheduleReminder({id:reminderId,title:title,body:body,delayMinutes:delay,repeatMinutes:repeat});
     const items=loadReminders();items.push({id:result.id,title:title,body:body,dueAt:Date.now()+delay*60000,repeatMinutes:repeat});saveReminders(items);
     document.getElementById("reminder-title").value="";document.getElementById("reminder-body").value="";
     status.textContent="Scheduled on this device · "+delay+" minute(s).";
