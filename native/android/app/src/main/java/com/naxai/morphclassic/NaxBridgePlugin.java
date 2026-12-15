@@ -242,6 +242,17 @@ public class NaxBridgePlugin extends Plugin {
         if(x==null || y==null || x<0 || y<0) { call.reject("Valid non-negative screen coordinates are required."); return; }
         JSObject result=new JSObject(); result.put("accepted",NaxAccessibilityService.tap(x.floatValue(),y.floatValue())); call.resolve(result);
     }
+    @PluginMethod public void tapNormalized(PluginCall call) {
+        if(!NaxAccessibilityService.isConnected()) { call.reject("Enable NAX AI Accessibility in Android Settings first."); return; }
+        Double x=call.getDouble("x"), y=call.getDouble("y");
+        if(x==null || y==null || x<0 || y<0 || x>1000 || y>1000) {
+            call.reject("Normalized screen coordinates must be between 0 and 1000."); return;
+        }
+        JSObject result=new JSObject();
+        result.put("accepted",NaxAccessibilityService.tapNormalized(x.floatValue(),y.floatValue()));
+        call.resolve(result);
+    }
+
     @PluginMethod public void pressBack(PluginCall call) {
         JSObject result=new JSObject(); result.put("accepted",NaxAccessibilityService.performBack()); call.resolve(result);
     }

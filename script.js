@@ -245,6 +245,7 @@ async function requestPhonePlan(){
       if(step.type==="launch_app") return String(index+1)+". Open "+step.packageName;
       if(step.type==="read_screen") return String(index+1)+". Read visible screen labels locally";
       if(step.type==="click_text") return String(index+1)+'. Tap visible label "'+step.text+'"';
+      if(step.type==="tap_normalized") return String(index+1)+'. Tap "'+step.target+'" at normalized position ('+step.x+', '+step.y+')';
       if(step.type==="type_text") return String(index+1)+'. Type ordinary text into the currently focused field: "'+step.text+'"';
       if(step.type==="press_back") return String(index+1)+". Press Android Back";
       return String(index+1)+". Unsupported action";
@@ -268,6 +269,10 @@ async function requestPhonePlan(){
         const result=await bridge.clickText({text:step.text});
         if(!result.accepted) throw new Error('Could not activate visible label "'+step.text+'".');
         addBubble('Activated visible label "'+step.text+'".',"bot");
+      } else if(step.type==="tap_normalized"){
+        const result=await bridge.tapNormalized({x:step.x,y:step.y});
+        if(!result.accepted) throw new Error('Could not tap the normalized location for "'+step.target+'".');
+        addBubble('Tapped "'+step.target+'" using screen-scaled coordinates.',"bot");
       } else if(step.type==="type_text"){
         const result=await bridge.typeText({text:step.text});
         if(!result.accepted) throw new Error("No safe, focused, non-password input field was found.");

@@ -3,6 +3,8 @@ package com.naxai.morphclassic;
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;
 import android.graphics.Path;
+import android.graphics.Point;
+import android.view.WindowManager;
 import android.graphics.Bitmap;
 import android.hardware.HardwareBuffer;
 import android.util.Base64;
@@ -32,11 +34,35 @@ public class NaxAccessibilityService extends AccessibilityService {
     }
     public static boolean tap(float x, float y) {
         NaxAccessibilityService service = instance;
-        if (service == null || Build.VERSION.SDK_INT < 24) return false;
+        if (service == null || Build.VERSION.SDK_INT < 24 || Float.isNaN(x) || Float.isNaN(y)) return false;
+        Point size = getDisplaySize(service);
+        if (size == null || x < 0 || y < 0 || x >= size.x || y >= size.y) return false;
         Path path = new Path(); path.moveTo(x, y);
         GestureDescription gesture = new GestureDescription.Builder()
             .addStroke(new GestureDescription.StrokeDescription(path, 0, 90)).build();
         return service.dispatchGesture(gesture, null, null);
+    }
+
+    public static boolean tapNormalized(float x1000, float y1000) {
+        NaxAccessibilityService service = instance;
+        if (service == null || x1000 < 0 || x1000 > 1000 || y1000 < 0 || y1000 > 1000) return false;
+        Point size = getDisplaySize(service);
+        if (size == null || size.x < 2 || size.y < 2) return false;
+        float pixelX = (size.x - 1) * (x1000 / 1000f);
+        float pixelY = (size.y - 1) * (y1000 / 1000f);
+        return tap(pixelX, pixelY);
+    }
+
+    private static Point getDisplaySize(NaxAccessibilityService service) {
+        try {
+            WindowManager manager = (WindowManager) service.getSystemService(WINDOW_SERVICE);
+            if (manager == null) return null;
+            Point size = new Point();
+            manager.getDefaultDisplay().getRealSize(size);
+            return size;
+        } catch (Exception error) {
+            return null;
+        }
     }
     public interface ScreenshotCallback {
         void onSuccess(String jpegBase64);

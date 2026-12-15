@@ -61,3 +61,14 @@ test("protected client check rejects missing bearer token",async()=>{
     assert.equal(response.status,401);
   }finally{await new Promise(resolve=>server.close(resolve));}
 });
+
+test("phone plan endpoint rejects malformed normalized tap plans before model calls",async()=>{
+  const server=app.listen(0);
+  try{
+    const response=await fetch("http://127.0.0.1:"+server.address().port+"/api/v1/phone/plan",{
+      method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+process.env.NAX_API_TOKEN},
+      body:JSON.stringify({goal:""})
+    });
+    assert.equal(response.status,400);
+  }finally{await new Promise(resolve=>server.close(resolve));}
+});

@@ -64,6 +64,7 @@ const phoneActionSchema=z.discriminatedUnion("type",[
   z.object({type:z.literal("launch_app"),packageName:z.string().min(3).max(120)}),
   z.object({type:z.literal("read_screen")}),
   z.object({type:z.literal("click_text"),text:z.string().trim().min(2).max(80)}),
+  z.object({type:z.literal("tap_normalized"),x:z.number().int().min(0).max(1000),y:z.number().int().min(0).max(1000),target:z.string().trim().min(2).max(80)}),
   z.object({type:z.literal("type_text"),text:z.string().max(500)}),
   z.object({type:z.literal("press_back")})
 ]);
@@ -177,7 +178,9 @@ app.post("/api/v1/phone/plan",async(req,res)=>{
     const prompt=[
       "Create a safe Android phone action plan for this goal: "+parsed.data.goal,
       "Return only valid JSON with keys summary and steps.",
-      "Use 1 to 6 steps. Allowed types: launch_app with packageName, read_screen, click_text with text, press_back.",
+      "Use 1 to 6 steps. Allowed types: launch_app with packageName, read_screen, click_text with text, tap_normalized with integer x/y from 0 to 1000 plus a short target description, type_text with text, press_back.",
+      "Normalized coordinates use a 1000 by 1000 grid and are scaled to the actual Android display pixels by NAX.",
+      "Only use tap_normalized for safe visible controls. Never target Send, Pay, Delete, Remove, Purchase, Confirm, Submit, Publish, Allow, Accept, Install, Uninstall or Reset.",
       "Allowed app package names: "+Array.from(allowedAppPackages).join(", "),
       "type_text may only enter ordinary, non-sensitive text in a currently focused, non-password input field. Never include passwords, PINs, OTPs, recovery codes, card details, or authentication secrets.",
       "Never include sending messages, payments, transfers, purchases, deletion, publishing, permission grants, installation or security changes.",
@@ -200,6 +203,12 @@ app.post("/api/v1/phone/plan",async(req,res)=>{
         const blocked=["send","pay","payment","transfer","delete","remove","purchase","buy","confirm","submit","post","publish","allow","accept","install","uninstall","reset"];
         if(blocked.some(word=>lower.includes(word)))
           return res.status(422).json({error:"This plan contains a consequential action and will not be auto-executed."});
+      }
+      if(step.type==="tap_normalized"){
+        const lower=step.target.toLowerCase();
+        const blocked=["send","pay","payment","transfer","delete","remove","purchase","buy","confirm","submit","post","publish","allow","accept","install","uninstall","reset","sign out","log out"];
+        if(blocked.some(word=>lower.includes(word)))
+          return res.status(422).json({error:"This coordinate plan targets a consequential action and is not allowed."});
       }
       if(step.type==="type_text" && /(password|passcode|pin|otp|one[- ]time code|recovery code|cvv|card number)/i.test(step.text))
         return res.status(422).json({error:"NAX does not type passwords, codes or payment credentials."});
