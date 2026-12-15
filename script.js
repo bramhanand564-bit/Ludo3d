@@ -69,6 +69,15 @@ async function clearDocumentVault(){
 function openFilePicker(){const picker=document.getElementById("nax-file-input");if(picker)picker.click()}
 async function readSelectedFile(file){const status=document.getElementById("file-status");if(!file)return;const allowed=/\\.(txt|md|csv|json|log|xml)$/i;if(!allowed.test(file.name)){if(status)status.textContent="Unsupported file type. Choose TXT, Markdown, CSV, JSON, LOG or XML.";return}if(file.size>128*1024){if(status)status.textContent="File is too large. Maximum size is 128 KB.";return}try{const content=await file.text();if(content.length>8500){if(status)status.textContent="Text exceeds the 8,500-character limit. Select a smaller excerpt.";return}pendingFile={name:file.name,content:content,mimeType:file.type||"text/plain"};if(status)status.textContent="Attached: "+file.name+" · "+file.size+" bytes. Press Send to share it with your configured AI provider, or select another file.";toast("File attached. It has not been sent yet.")}catch(error){if(status)status.textContent="Could not read this file: "+(error.message||"unknown error")}}
 function backendUrl(){return get("nax-backend-url","").trim().replace(/\/+$/,"")}
+function validateBackendUrl(value){
+  let parsed;
+  try{parsed=new URL(value)}catch(error){throw new Error("Enter a valid backend URL.")}
+  const localHosts=["localhost","127.0.0.1","::1","[::1]"];
+  if(parsed.protocol!=="https:" && !(parsed.protocol==="http:"&&localHosts.includes(parsed.hostname)))
+    throw new Error("Use HTTPS for any non-local server. Plain HTTP is allowed only for localhost testing.");
+  if(parsed.username||parsed.password)throw new Error("Do not put credentials in the backend URL.");
+  return parsed.toString().replace(/\/+$/,"");
+}
 async function getBackendToken(){
   const bridge=nativeBridge();
   if(bridge&&bridge.getSecureSecret){
@@ -114,8 +123,9 @@ async function disconnectBackend(){
   }catch(error){toast(error.message||"Could not remove the saved backend token")}
 }
 async function testBackend(url,token){
-  const base=(url||backendUrl()).trim().replace(/\/+$/,"");
-  if(!base)throw new Error("Enter your backend URL first.");
+  const raw=(url||backendUrl()).trim();
+  if(!raw)throw new Error("Enter your backend URL first.");
+  const base=validateBackendUrl(raw);
   const health=await fetch(base+"/health",{headers:{Accept:"application/json"}});
   if(!health.ok)throw new Error("Backend health check failed ("+health.status+").");
   const check=await fetch(base+"/api/v1/client/check",{
@@ -129,7 +139,7 @@ async function testBackend(url,token){
 async function saveBackendConfig(){
   const url=document.getElementById("backend-url-input").value.trim().replace(/\/+$/,"");
   const token=document.getElementById("backend-token-input").value.trim();
-  if(!/^https?:\/\//i.test(url)){toast("Enter a valid backend URL");return}
+  try{validateBackendUrl(url)}catch(error){toast(error.message);return}
   if(token.length<32){toast("Server access token must contain at least 32 characters");return}
   put("nax-backend-url",url);
   document.getElementById("backend-status-label").textContent="Encrypting token and testing connection…";
