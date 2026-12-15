@@ -381,6 +381,14 @@ public class NaxBridgePlugin extends Plugin {
             JSObject result=new JSObject(); result.put("items",array); call.resolve(result);
         } catch(Exception error) { call.reject("Could not read encrypted memories.",error); }
     }
+    @PluginMethod public void clearMemories(PluginCall call) {
+        try {
+            if(memoryDb==null) memoryDb=new NaxMemoryDatabase(getContext());
+            int deleted=memoryDb.clearMemories();
+            JSObject result=new JSObject(); result.put("deletedCount",deleted); result.put("cleared",true); call.resolve(result);
+        } catch(Exception error) { call.reject("Could not clear encrypted memories.",error); }
+    }
+
     @PluginMethod public void deleteMemory(PluginCall call) {
         String id=call.getString("id");
         if(id==null || id.trim().isEmpty()) { call.reject("Memory id is required."); return; }
