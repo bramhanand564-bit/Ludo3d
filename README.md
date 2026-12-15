@@ -32,7 +32,18 @@ Follow [server/README.md](server/README.md). A Dockerfile and Compose deployment
 The native APK exposes Android Accessibility integration only after the user enables the service in Android Settings. Password fields are excluded from visible-text reading. No screen content is automatically uploaded and no actions are run automatically by the service. The encrypted memory module stores records locally; semantic retrieval, export/retention controls and encrypted backup are still required.
 
 ## Not yet complete
-This is a substantial implementation foundation, but it is not yet the full A-to-Z product or production-ready. Voice input, broader phone task orchestration and richer approval UX, full browser navigation/research, recurring automation scheduling, foreground long-running jobs, full multi-agent coordination, user authentication, billing/quotas, monitoring, comprehensive tests and physical-device QA remain to be implemented and verified. The APK should be considered a development build until all of these pass.
+
+This is a working development build, not the complete A-to-Z product and not production-ready. Remaining work includes:
+
+- On-device local LLM inference and offline reasoning. Current model inference runs through the configured backend.
+- Full browser automation/navigation and multi-step web sessions. Research currently uses a configured web-search provider and source-backed summaries.
+- PDF/DOCX/XLSX extraction, binary file handling and general device file management. The encrypted vault currently supports selected text-based files only.
+- Broader phone-task coverage, app-specific adapters, improved per-step visual confirmation and device-specific QA. Current execution is limited to the allowlisted and explicitly approved actions.
+- A true multi-agent runtime with independent specialist workers, shared event bus, durable scheduling and foreground long-running task recovery.
+- User accounts, per-user permissions/quotas, server-side audit monitoring, credential rotation UX, encrypted export/import backup and formal privacy/security review.
+- Physical-device testing across Android versions, OEM battery restrictions, different display sizes, accessibility service lifecycle, notifications and PWA install/update behavior.
+
+Voice dictation, basic speech output, source-backed research, user-selected text attachments, encrypted local text-document vault, encrypted memory/chat/task storage, one-time/periodic reminders and approval-gated phone actions are already present in the development branch. Some require server credentials or Android permissions and therefore still need runtime configuration and device verification.
 
 ## Build
 GitHub Actions runs backend tests and then assembles a debug APK. Only a successful run with an uploaded artifact counts as a build result.
