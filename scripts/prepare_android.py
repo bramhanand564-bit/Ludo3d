@@ -83,7 +83,7 @@ for gradle_file in (
         gradle_source = gradle_file.read_text(encoding="utf-8")
         if mirror not in gradle_source and "mavenCentral()" in gradle_source:
             gradle_source = gradle_source.replace(
-                "mavenCentral()", mirror + "\\n        mavenCentral()"
+                "mavenCentral()", mirror + "\n        mavenCentral()"
             )
             gradle_file.write_text(gradle_source, encoding="utf-8")
 
