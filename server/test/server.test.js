@@ -153,3 +153,23 @@ test("phone plan accepts a complete image context request schema",()=>{
   const result=schema.safeParse({goal:"Open the visible search field",imageBase64:"A".repeat(120),mimeType:"image/jpeg"});
   assert.equal(result.success,true);
 });
+
+test("document extraction rejects unsupported types before parsing",async()=>{
+  await assert.rejects(
+    extractUploadedDocument("bad.exe","application/octet-stream","QQ=="),
+    error=>error.status===415
+  );
+});
+test("document extraction rejects PDF files with invalid signatures",async()=>{
+  const base64=Buffer.from("%NOTPDF-"+ "A".repeat(120)).toString("base64");
+  await assert.rejects(
+    extractUploadedDocument("report.pdf","application/pdf",base64),
+    error=>error.status===400 && /valid PDF/i.test(error.message)
+  );
+});
+test("document extraction rejects malformed base64",async()=>{
+  await assert.rejects(
+    extractUploadedDocument("report.pdf","application/pdf","!".repeat(120)),
+    error=>error.status===400 || error.status===413
+  );
+});

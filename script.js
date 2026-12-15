@@ -67,7 +67,61 @@ async function clearDocumentVault(){
   try{const result=await bridge.clearTextDocuments();await refreshDocuments();toast("Deleted "+result.deletedCount+" documents")}catch(error){toast(error.message||"Could not clear document vault")}
 }
 function openFilePicker(){const picker=document.getElementById("nax-file-input");if(picker)picker.click()}
-async function readSelectedFile(file){const status=document.getElementById("file-status");if(!file)return;const allowed=/\\.(txt|md|csv|json|log|xml)$/i;if(!allowed.test(file.name)){if(status)status.textContent="Unsupported file type. Choose TXT, Markdown, CSV, JSON, LOG or XML.";return}if(file.size>128*1024){if(status)status.textContent="File is too large. Maximum size is 128 KB.";return}try{const content=await file.text();if(content.length>8500){if(status)status.textContent="Text exceeds the 8,500-character limit. Select a smaller excerpt.";return}pendingFile={name:file.name,content:content,mimeType:file.type||"text/plain"};if(status)status.textContent="Attached: "+file.name+" · "+file.size+" bytes. Press Send to share it with your configured AI provider, or select another file.";toast("File attached. It has not been sent yet.")}catch(error){if(status)status.textContent="Could not read this file: "+(error.message||"unknown error")}}
+async function readSelectedFile(file){
+  const status=document.getElementById("file-status");
+  if(!file)return;
+  const fileName=file.name||"";
+  const isText=/\.(txt|md|csv|json|log|xml)$/i.test(fileName);
+  const isStructured=/\.(pdf|docx|xlsx)$/i.test(fileName);
+  if(!isText&&!isStructured){
+    if(status)status.textContent="Unsupported file type. Choose TXT, Markdown, CSV, JSON, LOG, XML, PDF, DOCX or XLSX.";
+    return;
+  }
+  if(isText){
+    if(file.size>128*1024){if(status)status.textContent="Text file is too large. Maximum size is 128 KB.";return}
+    try{
+      const content=await file.text();
+      if(content.length>8500){if(status)status.textContent="Text exceeds the 8,500-character limit. Select a smaller excerpt.";return}
+      pendingFile={name:fileName,content:content,mimeType:file.type||"text/plain"};
+      if(status)status.textContent="Attached: "+fileName+" · "+file.size+" bytes. Press Send to share it with your configured AI provider, or select another file.";
+      toast("File attached. It has not been sent yet.");
+    }catch(error){if(status)status.textContent="Could not read this file: "+(error.message||"unknown error")}
+    return;
+  }
+  if(file.size>5*1024*1024){
+    if(status)status.textContent="PDF/DOCX/XLSX files are limited to 5 MB.";
+    return;
+  }
+  const base=backendUrl();
+  if(!base){if(status)status.textContent="Connect the secure NAX backend before extracting PDF/DOCX/XLSX files.";return}
+  const approved=window.confirm(
+    "This document will be uploaded to your configured NAX backend for text extraction. It will not be sent to the AI provider until you press Send. Continue?"
+  );
+  if(!approved)return;
+  if(status)status.textContent="Uploading your approved document to NAX backend for text extraction…";
+  try{
+    const buffer=await file.arrayBuffer();
+    const bytes=new Uint8Array(buffer);
+    let binary="";
+    for(let offset=0;offset<bytes.length;offset+=32768){
+      binary+=String.fromCharCode.apply(null,bytes.subarray(offset,Math.min(offset+32768,bytes.length)));
+    }
+    const fileBase64=btoa(binary);
+    const response=await fetch(base+"/api/v1/documents/extract",{
+      method:"POST",
+      headers:await backendAuthHeaders({"Content-Type":"application/json","Accept":"application/json"}),
+      body:JSON.stringify({name:fileName,mimeType:file.type||"application/octet-stream",fileBase64:fileBase64})
+    });
+    const data=await response.json().catch(function(){return {}});
+    if(!response.ok)throw new Error(data.error||("Document extraction failed ("+response.status+")."));
+    pendingFile={name:data.name||fileName,content:String(data.text||""),mimeType:data.mimeType||file.type||"text/plain"};
+    if(status)status.textContent="Extracted "+fileName+(data.truncated?" · content truncated to 8,500 characters":"")+". Press Send to share extracted text with your AI provider.";
+    toast("Document extracted. It has not been sent to AI yet.");
+  }catch(error){
+    if(status)status.textContent="Could not extract document: "+(error.message||"unknown error");
+    toast(error.message||"Document extraction failed");
+  }
+}
 function backendUrl(){return get("nax-backend-url","").trim().replace(/\/+$/,"")}
 function validateBackendUrl(value){
   let parsed;

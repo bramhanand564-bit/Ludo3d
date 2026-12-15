@@ -25,3 +25,7 @@ docker compose logs -f nax-backend
 ```
 
 Place the service behind an HTTPS reverse proxy or a trusted managed HTTPS host before connecting an Android phone. Never expose a plain HTTP backend over the public internet. Use a strong, unique `NAX_API_TOKEN`; rotate it if the phone or server credentials are lost. The health endpoint is public; every `/api/v1/*` endpoint requires the bearer token.
+
+## Document text extraction
+
+The authenticated `POST /api/v1/documents/extract` endpoint accepts user-selected PDF, DOCX and XLSX files up to 5 MB, extracts selectable text in memory and returns at most 8,500 characters. The extraction service does not send the file to the configured AI model and does not persist the uploaded binary. The Android app asks for explicit upload confirmation before making this request; the extracted text only reaches the model after the user presses Send. Scanned/image-only PDFs are not OCR-processed. Treat uploaded documents as untrusted input.

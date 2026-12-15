@@ -105,8 +105,8 @@
             <button class="mic-button" type="button" data-action="voice-input" aria-label="Dictate a message">🎙</button>
             <button class="send-button" type="submit" aria-label="Send message">↑</button>
           </form>
-          <input id="nax-file-input" type="file" accept=".txt,.md,.csv,.json,.log,.xml" hidden>
-          <p id="file-status" class="muted file-status" aria-live="polite">Attach a small text, Markdown, CSV, JSON or log file. It is sent only when you press Send.</p>
+          <input id="nax-file-input" type="file" accept=".txt,.md,.csv,.json,.log,.xml,.pdf,.docx,.xlsx" hidden>
+          <p id="file-status" class="muted file-status" aria-live="polite">Text files are read locally. PDF/DOCX/XLSX extraction uploads to your NAX backend only after confirmation; nothing is sent to AI until you press Send.</p>
           <button class="text-button" type="button" data-action="file-save-vault">Save selected file to encrypted vault</button>
         </div>
         <div class="suggestion-row"><button type="button" data-action="analyze-screen">Understand screen</button><button type="button" data-action="phone-plan">Plan phone actions</button><button type="button" data-action="chat-suggestion" data-text="Help me make a plan">Make a plan</button><button type="button" data-action="chat-suggestion" data-text="Give me ideas for a project">Give me ideas</button><button type="button" data-action="chat-suggestion" data-text="Summarize this topic">Summarize</button></div>
@@ -119,7 +119,7 @@
           <article class="agent-card"><span class="agent-symbol blue">⌂</span><div><strong>Phone Agent</strong><p>Approved app launch, screen read, safe text entry, visible-label clicks and display-scaled taps</p></div><span class="agent-status planned">ACCESSIBILITY REQUIRED</span></article>
           <article class="agent-card"><span class="agent-symbol violet">⌕</span><div><strong>Research Agent</strong><p>Web search with source-backed summaries</p></div><span class="agent-status planned">TAVILY KEY REQUIRED</span></article>
           <article class="agent-card"><span class="agent-symbol cyan">✎</span><div><strong>Creation Agent</strong><p>Writing, ideas and content planning through connected AI chat</p></div><span class="agent-status planned">AI BACKEND REQUIRED</span></article>
-          <article class="agent-card"><span class="agent-symbol pink">▤</span><div><strong>File Agent</strong><p>Encrypted local text-document vault with save, attach, reopen and delete</p></div><span class="agent-status planned">TEXT VAULT</span></article>
+          <article class="agent-card"><span class="agent-symbol pink">▤</span><div><strong>File Agent</strong><p>Encrypted local document vault and consent-based PDF/DOCX/XLSX text extraction</p></div><span class="agent-status planned">TEXT VAULT</span></article>
           <article class="agent-card"><span class="agent-symbol green">⌘</span><div><strong>Automation Agent</strong><p>One-time and recurring device reminders; task history never auto-resumes</p></div><span class="agent-status planned">WORKMANAGER</span></article>
           <article class="agent-card"><span class="agent-symbol amber">◇</span><div><strong>Supervisor Agent</strong><p>Phone plans require review before any supported action</p></div><span class="agent-status planned">PHONE WORKFLOWS</span></article>
         </div>
