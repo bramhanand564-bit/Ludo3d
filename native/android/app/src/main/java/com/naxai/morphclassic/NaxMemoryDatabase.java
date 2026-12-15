@@ -231,6 +231,10 @@ public class NaxMemoryDatabase extends SQLiteOpenHelper {
     public synchronized boolean delete(String id) {
         return getWritableDatabase().delete("memories","id=?",new String[]{id})>0;
     }
+
+    public synchronized int clearMemories() {
+        return getWritableDatabase().delete("memories",null,null);
+    }
     private SecretKey getKey() throws Exception {
         KeyStore store=KeyStore.getInstance("AndroidKeyStore"); store.load(null);
         if(!store.containsAlias(KEY_ALIAS)) {
