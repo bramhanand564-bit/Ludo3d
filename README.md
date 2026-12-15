@@ -25,6 +25,10 @@ NAX AI is being developed as a real Android personal assistant, not a static moc
 - `scripts/prepare_android.py`: Android manifest generation helper.
 - `.github/workflows/build-apk.yml`: backend tests + debug APK build.
 
+## On-device local LLM
+
+The Android APK includes LiteRT-LM CPU inference and an optional Qwen3-0.6B text model. Open More → Local LLM → Download / Load Qwen3. The first download is about 614 MB and is saved in app-private storage, outside the APK. NAX verifies the pinned model SHA-256 before loading it. After that one-time download, Local mode runs text chat on the phone without sending prompts to the NAX backend. Choose **Use on-device model for Chat** to enable it; there is no automatic cloud fallback. The model is intentionally CPU-first for compatibility because the phone chipset and accelerator support have not been confirmed. It is a small text model: local vision, audio understanding, browser research and Android tool execution are not provided by this model. Keep the app installed and enough free storage/RAM available; speed and thermal behaviour must still be checked on the target phone.
+
 ## Connect the AI backend
 Follow [server/README.md](server/README.md). A Dockerfile and Compose deployment file are included in `server/`. To use a self-hosted OpenAI-compatible endpoint (such as Ollama or LM Studio reachable from the backend host), set `NAX_AI_PROVIDER=openai-compatible`, `OPENAI_BASE_URL`, and `OPENAI_MODEL`; `OPENAI_API_KEY` is optional for compatible local servers. Deploy the server over HTTPS, set a unique `NAX_API_TOKEN` (generate one with `openssl rand -hex 32`) and the relevant provider key in the server environment, then enter both the backend URL and private token in NAX AI → More → AI model connection. The Android app encrypts the token using Android Keystore; browser fallback stores it in local storage. Never paste provider keys into the APK or commit them to Git.
 
@@ -35,7 +39,7 @@ The native APK exposes Android Accessibility integration only after the user ena
 
 This is a working development build, not the complete A-to-Z product and not production-ready. Remaining work includes:
 
-- On-device local LLM inference and offline reasoning. Current model inference runs through the configured backend.
+- Target-device QA for LiteRT-LM local inference, including speed, thermal behaviour and memory use on the user's Vivo phone. The optional Qwen3-0.6B CPU text model is integrated, but must be downloaded once on the device. Local multimodal vision/audio and on-device tool calling are not supported by this model.
 - Full browser DOM automation/navigation, persistent multi-step web sessions and form handling. Browser Agent can open public HTTPS links and then use approved on-screen actions; Research Agent provides source-backed search summaries.
 - PDF/DOCX/XLSX extraction, binary file handling and general device file management. The encrypted vault currently supports selected text-based files only.
 - Broader phone-task coverage, app-specific adapters, improved per-step visual confirmation and device-specific QA. Current execution is limited to the allowlisted and explicitly approved actions.
@@ -43,7 +47,7 @@ This is a working development build, not the complete A-to-Z product and not pro
 - User accounts, per-user permissions/quotas, server-side audit monitoring, credential rotation UX, encrypted export/import backup and formal privacy/security review.
 - Physical-device testing across Android versions, OEM battery restrictions, different display sizes, accessibility service lifecycle, notifications and PWA install/update behavior.
 
-Voice dictation, basic speech output, source-backed research, user-selected text attachments, encrypted local text-document vault, encrypted memory/chat/task storage, one-time/periodic reminders and approval-gated phone actions are already present in the development branch. Some require server credentials or Android permissions and therefore still need runtime configuration and device verification.
+Voice dictation, basic speech output, source-backed research, user-selected text attachments, encrypted local text-document vault, encrypted memory/chat/task storage, one-time/periodic reminders, approval-gated phone actions, a shared server-side agent registry and optional on-device Qwen3-0.6B text inference are present in the development branch. Some require server credentials or Android permissions and therefore still need runtime configuration and device verification.
 
 ## Build
 GitHub Actions runs backend tests and then assembles a debug APK. Only a successful run with an uploaded artifact counts as a build result.

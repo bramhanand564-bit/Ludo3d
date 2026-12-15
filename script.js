@@ -11,7 +11,7 @@ function toast(message){toastNode.textContent=message;toastNode.classList.add("s
 function mood(value,label){bot.dataset.mood=value;if(label)document.getElementById("bot-state-label").textContent="MORPHCLASSIC · "+label.toUpperCase()}
 function setForm(form,announce){if(!names[form])form="classic";bot.dataset.form=form;put("nax-form",form);document.getElementById("form-caption").textContent=captions[form];document.getElementById("settings-form-name").textContent=names[form];document.getElementById("selected-form-label").textContent="Selected: "+names[form];document.querySelectorAll(".shape-choice").forEach(function(b){b.classList.toggle("selected",b.dataset.form===form)});if(announce)toast(names[form]+" activated")}
 function setTheme(theme,announce){if(["neo","purple","cyan","sunset","light"].indexOf(theme)<0)theme="neo";root.dataset.theme=theme;put("nax-theme",theme);document.querySelectorAll(".theme-option").forEach(function(b){b.classList.toggle("selected",b.dataset.theme===theme)});if(announce)toast("Theme changed")}
-function navigate(name){const target=document.getElementById("screen-"+name);if(!target)return;document.querySelectorAll(".screen").forEach(function(s){s.classList.remove("active")});target.classList.add("active");document.querySelectorAll(".nav-item").forEach(function(b){b.classList.toggle("active",b.dataset.screen===name)});if(name==="more"){refreshMemories();refreshReminders();refreshDocuments();}window.scrollTo({top:0,behavior:"smooth"})}
+function navigate(name){const target=document.getElementById("screen-"+name);if(!target)return;document.querySelectorAll(".screen").forEach(function(s){s.classList.remove("active")});target.classList.add("active");document.querySelectorAll(".nav-item").forEach(function(b){b.classList.toggle("active",b.dataset.screen===name)});if(name==="more"){refreshMemories();refreshReminders();refreshDocuments();refreshLocalModelStatus();}window.scrollTo({top:0,behavior:"smooth"})}
 function openMorph(){modal.classList.remove("hidden")}
 function closeMorph(){modal.classList.add("hidden")}
 function appendLinkifiedText(container,value){
@@ -254,9 +254,142 @@ async function saveBackendConfig(){
 function persistChatMessage(role,content){const bridge=nativeBridge();if(!bridge||!bridge.saveConversationMessage)return;bridge.saveConversationMessage({role:role,content:content}).catch(function(error){toast("Encrypted chat history could not be saved: "+(error.message||"unknown error"))})}
 async function restoreEncryptedChat(){const bridge=nativeBridge();if(!bridge||!bridge.listConversationHistory)return;try{const result=await bridge.listConversationHistory({limit:100});const items=result.items||[];if(!items.length)return;chatMessages.replaceChildren();history.length=0;items.forEach(function(item){history.push({role:item.role,content:item.content});addBubble(item.content,item.role==="assistant"?"bot":"user")});mood("happy","history restored")}catch(error){toast("Could not restore encrypted chat history")}}
 async function clearEncryptedChat(){if(!window.confirm("Clear all saved NAX chat history from this device?"))return;const bridge=nativeBridge();try{if(bridge&&bridge.clearConversationHistory)await bridge.clearConversationHistory();history.length=0;chatMessages.replaceChildren();addBubble("Chat history cleared. What would you like to work on?","bot");toast("Encrypted chat history cleared")}catch(error){toast(error.message||"Could not clear chat history")}}
-async function sendChat(text,trackedTaskId){let message=String(text||"").trim();const attached=pendingFile;if(!message&&!attached)return;if(!message&&attached)message="Please summarize and explain the attached document.";let modelMessage=message;if(attached)modelMessage+="\n\nAttached file: "+attached.name+"\n"+attached.content;addBubble(message+(attached?"\n📎 "+attached.name:""),"user");pendingFile=null;const fileStatus=document.getElementById("file-status");if(fileStatus)fileStatus.textContent="No file attached.";document.getElementById("chat-input").value="";history.push({role:"user",content:modelMessage});persistChatMessage("user",modelMessage);if(history.length>20)history.splice(0,history.length-20);const base=backendUrl();if(!base){addBubble("AI is not connected yet. Open More → AI model connection and enter your secure NAX backend URL. Do not paste an API key here.","bot");if(trackedTaskId)updateTrackedTask(trackedTaskId,"failed","Backend is not connected. Add the server URL and private token in More.",0);mood("idle","not connected");return}mood("thinking","thinking");try{const response=await fetch(base+"/api/v1/chat",{method:"POST",headers:await backendAuthHeaders({"Content-Type":"application/json","Accept":"application/json"}),body:JSON.stringify({messages:history.slice(-16),memoryContext:await getOptInMemoryContext(message)})});const data=await response.json().catch(function(){return {}});if(!response.ok)throw new Error(data.error||("AI request failed ("+response.status+")."));const reply=String(data.reply||"").trim();if(!reply)throw new Error("The AI server returned an empty response.");history.push({role:"assistant",content:reply});persistChatMessage("assistant",reply);addBubble(reply,"bot");if(trackedTaskId)updateTrackedTask(trackedTaskId,"review","AI response is ready in Chat. Review the answer and decide the next step.",80);mood("happy","ready")}catch(error){addBubble("I could not reach the AI service: "+error.message+" Check the backend URL and server provider configuration.","bot");if(trackedTaskId)updateTrackedTask(trackedTaskId,"failed","AI request failed: "+error.message,0);mood("idle","connection error")}}
+async function sendChat(text,trackedTaskId){
+  let message=String(text||"").trim();
+  const attached=pendingFile;
+  if(!message&&!attached)return;
+  if(!message&&attached)message="Please summarize and explain the attached document.";
+  let modelMessage=message;
+  if(attached)modelMessage+="\n\nAttached file: "+attached.name+"\n"+attached.content;
+  addBubble(message+(attached?"\n📎 "+attached.name:""),"user");
+  pendingFile=null;
+  const fileStatus=document.getElementById("file-status");
+  if(fileStatus)fileStatus.textContent="No file attached.";
+  document.getElementById("chat-input").value="";
+  history.push({role:"user",content:modelMessage});
+  persistChatMessage("user",modelMessage);
+  if(history.length>20)history.splice(0,history.length-20);
+  mood("thinking","thinking");
+
+  if(get("nax-ai-mode","cloud")==="local"){
+    const local=localLlmBridge();
+    if(!local){
+      const error="Local LLM requires the NAX Android APK. Open the app on Android and load the model in More → Local LLM.";
+      addBubble(error,"bot");
+      if(trackedTaskId)updateTrackedTask(trackedTaskId,"failed",error,0);
+      mood("idle","local model unavailable");
+      return;
+    }
+    try{
+      const state=await local.getLocalModelStatus();
+      if(!state.ready){
+        const error=state.downloaded
+          ?"The Qwen3 model is downloaded but not loaded. Open More → Local LLM and tap Load."
+          :"The Qwen3 model is not downloaded. Open More → Local LLM and tap Download / Load (about 614 MB).";
+        throw new Error(error);
+      }
+      const transcript=history.slice(-8).map(function(item){
+        return (item.role==="assistant"?"NAX":"User")+": "+String(item.content||"");
+      }).join("\n\n").slice(-10500);
+      const result=await local.generateLocalReply({prompt:transcript});
+      const reply=String(result.reply||"").trim();
+      if(!reply)throw new Error("The local model returned an empty response.");
+      history.push({role:"assistant",content:reply});
+      persistChatMessage("assistant",reply);
+      addBubble(reply,"bot");
+      if(trackedTaskId)updateTrackedTask(trackedTaskId,"review","Local on-device AI response is ready in Chat.",80);
+      mood("happy","local reply ready");
+      return;
+    }catch(error){
+      addBubble("Local AI could not answer: "+(error.message||"unknown error"),"bot");
+      if(trackedTaskId)updateTrackedTask(trackedTaskId,"failed","Local AI failed: "+(error.message||"unknown error"),0);
+      mood("idle","local inference error");
+      return;
+    }
+  }
+
+  const base=backendUrl();
+  if(!base){
+    const error="AI is not connected. Either load and select the on-device Local LLM in More, or connect your secure NAX backend. Do not paste an API key here.";
+    addBubble(error,"bot");
+    if(trackedTaskId)updateTrackedTask(trackedTaskId,"failed","Backend is not connected and Local mode is not selected.",0);
+    mood("idle","not connected");
+    return;
+  }
+  try{
+    const response=await fetch(base+"/api/v1/chat",{
+      method:"POST",
+      headers:await backendAuthHeaders({"Content-Type":"application/json","Accept":"application/json"}),
+      body:JSON.stringify({messages:history.slice(-16),memoryContext:await getOptInMemoryContext(message)})
+    });
+    const data=await response.json().catch(function(){return {}});
+    if(!response.ok)throw new Error(data.error||("AI request failed ("+response.status+")."));
+    const reply=String(data.reply||"").trim();
+    if(!reply)throw new Error("The AI server returned an empty response.");
+    history.push({role:"assistant",content:reply});
+    persistChatMessage("assistant",reply);
+    addBubble(reply,"bot");
+    if(trackedTaskId)updateTrackedTask(trackedTaskId,"review","AI response is ready in Chat. Review the answer and decide the next step.",80);
+    mood("happy","ready");
+  }catch(error){
+    addBubble("I could not reach the AI service: "+error.message+" Check the backend URL and server provider configuration.","bot");
+    if(trackedTaskId)updateTrackedTask(trackedTaskId,"failed","AI request failed: "+error.message,0);
+    mood("idle","connection error");
+  }
+}
 async function startVoiceInput(){const bridge=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.NaxBridge;try{if(bridge&&bridge.listen){const result=await bridge.listen({language:"en-IN"});document.getElementById("chat-input").value=result.transcript||"";document.getElementById("chat-input").focus();if(result.transcript)toast("Voice captured · review before sending");return}const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Recognition){toast("Voice input is not supported in this browser. Use the native Android app.");return}const recognition=new Recognition();recognition.lang="en-IN";recognition.interimResults=false;recognition.maxAlternatives=1;recognition.onresult=function(event){const transcript=event.results&&event.results[0]&&event.results[0][0]?event.results[0][0].transcript:"";document.getElementById("chat-input").value=transcript;document.getElementById("chat-input").focus();toast("Voice captured · review before sending")};recognition.onerror=function(event){toast("Voice input error: "+event.error)};recognition.start()}catch(error){toast(error.message||"Voice input failed")}}
 function nativeBridge(){return window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.NaxBridge?window.Capacitor.Plugins.NaxBridge:null}
+function localLlmBridge(){return window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.NaxLocalLlm?window.Capacitor.Plugins.NaxLocalLlm:null}
+async function refreshLocalModelStatus(){
+  const status=document.getElementById("local-model-status");
+  const plugin=localLlmBridge();
+  if(!status)return;
+  if(!plugin){status.textContent="Local inference is available in the installed Android APK, not in a regular browser tab.";return}
+  try{
+    const model=await plugin.getLocalModelStatus();
+    if(model.ready)status.textContent="Ready in memory · "+model.modelName+" · CPU";
+    else if(model.downloaded)status.textContent="Downloaded · "+model.modelName+" · tap Download / Load to initialize it";
+    else status.textContent="Not downloaded · first download approximately 614 MB";
+    const button=document.querySelector('[data-action="local-model-prepare"]');
+    if(button)button.textContent=model.ready?"Model ready":"Download / Load Qwen3 model";
+  }catch(error){status.textContent="Could not check local model: "+(error.message||"unknown error")}
+}
+async function prepareLocalModel(){
+  const plugin=localLlmBridge(),status=document.getElementById("local-model-status");
+  if(!plugin){toast("Install the NAX Android APK to use local inference");return}
+  let listener=null;
+  try{
+    if(status)status.textContent="Preparing the local model…";
+    if(plugin.addListener){
+      listener=await plugin.addListener("localModelProgress",function(event){
+        if(status)status.textContent="Downloading Qwen3 model… "+Math.max(0,Math.min(100,Number(event.progress)||0))+"%";
+      });
+    }
+    const result=await plugin.prepareLocalModel();
+    if(status)status.textContent="Ready in memory · "+(result.modelName||"Qwen3-0.6B")+" · CPU · prompts stay on this phone in Local mode";
+    toast("On-device Qwen3 model is ready");
+  }catch(error){
+    if(status)status.textContent="Local model setup failed: "+(error.message||"unknown error");
+    toast(error.message||"Could not prepare local model");
+  }finally{
+    if(listener&&listener.remove)listener.remove();
+    refreshLocalModelStatus();
+  }
+}
+async function unloadLocalModel(){
+  const plugin=localLlmBridge();
+  if(!plugin){toast("Local model requires the Android APK");return}
+  try{await plugin.unloadLocalModel();await refreshLocalModelStatus();toast("Local model unloaded from memory")}
+  catch(error){toast(error.message||"Could not unload local model")}
+}
+async function deleteLocalModel(){
+  const plugin=localLlmBridge();
+  if(!plugin){toast("Local model requires the Android APK");return}
+  if(!window.confirm("Delete the downloaded Qwen3 model (about 614 MB) from this phone?"))return;
+  try{await plugin.deleteLocalModel();await refreshLocalModelStatus();toast("Downloaded local model deleted")}
+  catch(error){toast(error.message||"Could not delete local model")}
+}
+
 let reminderItems=[];
 function renderReminders(){
   const list=document.getElementById("reminder-list");if(!list)return;
@@ -474,9 +607,9 @@ async function runResearch(){const query=window.prompt("What should NAX research
 function startTask(name){setForm(taskForms[name]||"classic",false);if(name==="Research"){runResearch();return}const trackedTaskId=createTrackedTask(name,"Sending this request to the connected AI for a plan. No external action has run.");navigate("chat");sendChat("Help me with this task: "+name+". First create a plan and list the permissions or approvals needed. Do not claim you performed actions unless they were actually completed.",trackedTaskId)}
 function info(title,copy){const overlay=document.createElement("div");overlay.className="info-dialog";overlay.innerHTML='<div class="info-box" role="dialog" aria-modal="true"><h3></h3><p></p><button type="button">Close</button></div>';overlay.querySelector("h3").textContent=title;overlay.querySelector("p").textContent=copy;overlay.querySelector("button").addEventListener("click",function(){overlay.remove()});overlay.addEventListener("click",function(e){if(e.target===overlay)overlay.remove()});document.body.appendChild(overlay)}
 function speak(){if(!("speechSynthesis" in window)){toast("Speech output not supported");return}window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance("Hello! I am NAX, your personal AI companion.");u.rate=.92;u.pitch=1.02;u.onstart=function(){mood("speaking","speaking")};u.onend=function(){mood("happy","ready")};window.speechSynthesis.speak(u)}
-document.addEventListener("click",function(event){const link=event.target.closest("a[data-nax-browser-url]");if(link){event.preventDefault();openBrowserLink(link.dataset.naxBrowserUrl);return}const b=event.target.closest("[data-action]");if(!b)return;const a=b.dataset.action;if(a==="navigate")navigate(b.dataset.screen);if(a==="morph-open")openMorph();if(a==="modal-close")closeMorph();if(a==="choose-form"){setForm(b.dataset.form,true);mood("happy","ready")}if(a==="theme")setTheme(b.dataset.theme,true);if(a==="quick-task")startTask(b.dataset.task);if(a==="speak")speak();if(a==="chat-suggestion"){navigate("chat");sendChat(b.dataset.text)}if(a==="clear-tasks")clearTaskHistory();if(a==="info")info(b.dataset.title,b.dataset.copy);if(a==="file-open")openFilePicker();if(a==="file-save-vault")savePendingFileToVault();if(a==="documents-refresh")refreshDocuments();if(a==="documents-clear")clearDocumentVault();if(a==="document-attach")attachStoredDocument(b.dataset.documentId);if(a==="document-delete")deleteStoredDocument(b.dataset.documentId);if(a==="configure-backend")openBackendConfig();if(a==="backend-close")closeBackendConfig();if(a==="backend-save")saveBackendConfig();if(a==="backend-disconnect")disconnectBackend();if(a==="accessibility-setup")setupAccessibility();if(a==="voice-input")startVoiceInput();if(a==="memory-save")saveEncryptedMemory();if(a==="reminder-schedule")scheduleNativeReminder();if(a==="reminder-cancel")cancelNativeReminder(b.dataset.reminderId);if(a==="memory-refresh")refreshMemories();if(a==="memory-clear-all")clearAllMemories();if(a==="memory-delete")deleteEncryptedMemory(b.dataset.memoryId);if(a==="read-screen")readVisibleScreen();if(a==="phone-plan")requestPhonePlan();if(a==="analyze-screen")analyzeCurrentScreen();if(a==="clear-chat")clearEncryptedChat()});
+document.addEventListener("click",function(event){const link=event.target.closest("a[data-nax-browser-url]");if(link){event.preventDefault();openBrowserLink(link.dataset.naxBrowserUrl);return}const b=event.target.closest("[data-action]");if(!b)return;const a=b.dataset.action;if(a==="navigate")navigate(b.dataset.screen);if(a==="morph-open")openMorph();if(a==="modal-close")closeMorph();if(a==="choose-form"){setForm(b.dataset.form,true);mood("happy","ready")}if(a==="theme")setTheme(b.dataset.theme,true);if(a==="quick-task")startTask(b.dataset.task);if(a==="speak")speak();if(a==="chat-suggestion"){navigate("chat");sendChat(b.dataset.text)}if(a==="clear-tasks")clearTaskHistory();if(a==="info")info(b.dataset.title,b.dataset.copy);if(a==="file-open")openFilePicker();if(a==="file-save-vault")savePendingFileToVault();if(a==="documents-refresh")refreshDocuments();if(a==="documents-clear")clearDocumentVault();if(a==="document-attach")attachStoredDocument(b.dataset.documentId);if(a==="document-delete")deleteStoredDocument(b.dataset.documentId);if(a==="configure-backend")openBackendConfig();if(a==="backend-close")closeBackendConfig();if(a==="backend-save")saveBackendConfig();if(a==="backend-disconnect")disconnectBackend();if(a==="accessibility-setup")setupAccessibility();if(a==="voice-input")startVoiceInput();if(a==="memory-save")saveEncryptedMemory();if(a==="reminder-schedule")scheduleNativeReminder();if(a==="reminder-cancel")cancelNativeReminder(b.dataset.reminderId);if(a==="memory-refresh")refreshMemories();if(a==="memory-clear-all")clearAllMemories();if(a==="memory-delete")deleteEncryptedMemory(b.dataset.memoryId);if(a==="local-model-prepare")prepareLocalModel();if(a==="local-model-unload")unloadLocalModel();if(a==="local-model-delete")deleteLocalModel();if(a==="read-screen")readVisibleScreen();if(a==="phone-plan")requestPhonePlan();if(a==="analyze-screen")analyzeCurrentScreen();if(a==="clear-chat")clearEncryptedChat()});
 document.getElementById("chat-form").addEventListener("submit",function(e){e.preventDefault();sendChat(document.getElementById("chat-input").value)});document.getElementById("nax-file-input").addEventListener("change",function(e){readSelectedFile(e.target.files&&e.target.files[0]);e.target.value="";});
 bot.addEventListener("click",openMorph);modal.addEventListener("click",function(e){if(e.target===modal)closeMorph()});backendModal.addEventListener("click",function(e){if(e.target===backendModal)closeBackendConfig()});document.addEventListener("keydown",function(e){if(e.key==="Escape"){closeMorph();closeBackendConfig()}});
-document.getElementById("today-label").textContent=new Intl.DateTimeFormat(undefined,{weekday:"short",month:"short",day:"numeric"}).format(new Date()).toUpperCase();document.getElementById("memory-use-ai").checked=get("nax-memory-ai","false")==="true";document.getElementById("memory-use-ai").addEventListener("change",function(event){put("nax-memory-ai",event.target.checked?"true":"false");toast(event.target.checked?"Saved memory sharing enabled":"Saved memory sharing disabled")});
+document.getElementById("today-label").textContent=new Intl.DateTimeFormat(undefined,{weekday:"short",month:"short",day:"numeric"}).format(new Date()).toUpperCase();document.getElementById("memory-use-ai").checked=get("nax-memory-ai","false")==="true";document.getElementById("memory-use-ai").addEventListener("change",function(event){put("nax-memory-ai",event.target.checked?"true":"false");toast(event.target.checked?"Saved memory sharing enabled":"Saved memory sharing disabled")});const localModeCheckbox=document.getElementById("local-mode-enabled");if(localModeCheckbox){localModeCheckbox.checked=get("nax-ai-mode","cloud")==="local";localModeCheckbox.addEventListener("change",function(event){put("nax-ai-mode",event.target.checked?"local":"cloud");toast(event.target.checked?"Local on-device AI selected. Chat prompts will not be sent to the cloud.":"Cloud AI selected.")})}
 setForm(get("nax-form","classic"),false);setTheme(get("nax-theme","neo"),false);renderTasks();restoreTaskHistory();restoreEncryptedChat();mood("happy","idle");
 })();
