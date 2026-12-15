@@ -114,7 +114,7 @@ test("Responses output parser joins text output parts",()=>{
     {content:[{type:"output_text",text:"Hello"}]},
     {content:[{type:"output_text",text:"NAX"}]}
   ]});
-  assert.equal(value,"Hello\\nNAX");
+  assert.equal(value,"Hello\nNAX");
 });
 
 test("Responses output parser handles top-level output_text",()=>{
