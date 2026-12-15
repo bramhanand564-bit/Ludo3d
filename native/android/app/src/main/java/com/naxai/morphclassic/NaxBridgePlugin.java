@@ -117,7 +117,10 @@ public class NaxBridgePlugin extends Plugin {
         if (repeatMinutes != 0 && (repeatMinutes < 15 || repeatMinutes > 43200)) {
             call.reject("Repeat interval must be 0 (once) or 15 minutes to 30 days."); return;
         }
-        String reminderId = id == null || id.trim().isEmpty() ? UUID.randomUUID().toString() : id;
+        String reminderId = id == null || id.trim().isEmpty() ? UUID.randomUUID().toString() : id.trim();
+        if (!reminderId.matches("[A-Za-z0-9._-]{8,100}")) {
+            call.reject("Reminder ID must be 8–100 safe characters."); return;
+        }
         if (Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") != PermissionState.GRANTED) {
             requestPermissionForAlias("notifications", call, "notificationPermissionResult");
             return;
@@ -131,7 +134,7 @@ public class NaxBridgePlugin extends Plugin {
             call.reject("Notification permission is required to show NAX reminders."); return;
         }
         String id = call.getString("id");
-        if (id == null || id.trim().isEmpty()) id = UUID.randomUUID().toString();
+        if (id == null || id.trim().isEmpty()) { call.reject("Reminder ID was lost while requesting permission. Please schedule again."); return; }
         String title = call.getString("title");
         String body = call.getString("body");
         Integer delay = call.getInt("delayMinutes");
