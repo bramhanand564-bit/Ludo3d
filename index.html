@@ -149,7 +149,7 @@
           </div>
         </section>
         <section class="section-block" id="memory-section">
-          <div class="section-heading"><div><p class="eyebrow">ON-DEVICE MEMORY</p><h2>Memory vault</h2></div><button class="text-button" type="button" data-action="memory-refresh">Refresh</button></div>
+          <div class="section-heading"><div><p class="eyebrow">ON-DEVICE MEMORY</p><h2>Memory vault</h2></div><div class="memory-actions"><button class="text-button" type="button" data-action="memory-refresh">Refresh</button><button class="text-button" type="button" data-action="memory-clear-all">Clear all</button></div></div>
           <p class="muted">Save information you choose. The Android build encrypts each memory on this device.</p>
           <textarea id="memory-input" rows="3" placeholder="Write a fact or note for NAX to remember…"></textarea>
           <button class="primary-button" type="button" data-action="memory-save">Save encrypted memory</button>
@@ -216,7 +216,7 @@
       <label for="backend-token-input">Private server access token</label>
       <input id="backend-token-input" type="password" placeholder="Paste your NAX_API_TOKEN (32+ characters)" autocomplete="off">
       <p class="muted">On Android, this token is encrypted with Android Keystore. Never put Gemini/OpenAI provider keys in the app.</p>
-      <div class="modal-foot"><span id="backend-status-label">Not connected</span><button class="primary-button" type="button" data-action="backend-save">Save & test</button></div>
+      <div class="modal-foot backend-actions"><button class="text-button" type="button" data-action="backend-disconnect">Disconnect</button><span id="backend-status-label">Not connected</span><button class="primary-button" type="button" data-action="backend-save">Save & test</button></div>
     </div>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
