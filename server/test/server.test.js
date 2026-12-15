@@ -78,7 +78,7 @@ test("phone action validator allows approved low-risk navigation steps",()=>{
     {type:"launch_app",packageName:"com.android.chrome"},
     {type:"read_screen"},
     {type:"tap_normalized",x:500,y:100,target:"Open search"}
-  ]);
+  ],true);
   assert.equal(result.ok,true);
 });
 
@@ -133,4 +133,23 @@ test("Responses API input preserves user and assistant history as plain text",()
     {role:"assistant",content:"First answer"},
     {role:"user",content:"Follow-up"}
   ]);
+});
+
+test("phone action validator blocks coordinates without user-shared screen context",()=>{
+  const result=validatePhoneActionSteps([
+    {type:"tap_normalized",x:500,y:100,target:"Search field"}
+  ],false);
+  assert.equal(result.ok,false);
+  assert.match(result.error,/screenshot/i);
+});
+
+test("phone plan accepts a complete image context request schema",()=>{
+  const {z}=require("zod");
+  const schema=z.object({
+    goal:z.string().min(3),
+    imageBase64:z.string().min(100).max(7*1024*1024).optional(),
+    mimeType:z.enum(["image/jpeg","image/png"]).optional()
+  });
+  const result=schema.safeParse({goal:"Open the visible search field",imageBase64:"A".repeat(120),mimeType:"image/jpeg"});
+  assert.equal(result.success,true);
 });

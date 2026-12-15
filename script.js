@@ -274,15 +274,37 @@ async function requestPhonePlan(){
   addBubble("Phone task request: "+goal.trim(),"user");
   mood("thinking","planning");
   try{
+    const status=await bridge.getStatus();
+    if(!status.enabled || !status.connected) throw new Error("Enable NAX AI Accessibility in Android Settings first.");
+    let screenContext=null;
+    if(bridge.captureScreen && window.confirm(
+      "Share a screenshot of the current phone screen with your configured AI provider so NAX can ground coordinates on visible controls? Close private chats, account details and any screen with codes first. NAX will block capture when a password or verification field is detected. Continue?"
+    )){
+      try{
+        const capture=await bridge.captureScreen();
+        screenContext={imageBase64:capture.imageBase64,mimeType:capture.mimeType||"image/jpeg"};
+        addBubble("You approved screen sharing. NAX captured the current display for screenshot-grounded planning.","bot");
+      }catch(captureError){
+        const continueTextOnly=window.confirm(
+          "NAX could not safely capture this screen: "+captureError.message+
+          "\n\nContinue with a text-only plan? Coordinate taps will be disabled."
+        );
+        if(!continueTextOnly) throw new Error("Phone planning cancelled because screen capture was not approved.");
+      }
+    }
     const response=await fetch(base+"/api/v1/phone/plan",{
       method:"POST",
       headers:await backendAuthHeaders({"Content-Type":"application/json","Accept":"application/json"}),
-      body:JSON.stringify({goal:goal.trim()})
+      body:JSON.stringify(Object.assign({goal:goal.trim()},screenContext||{}))
     });
     const data=await response.json().catch(function(){return {}});
     if(!response.ok) throw new Error(data.error||("Planning failed ("+response.status+")."));
     const steps=Array.isArray(data.steps)?data.steps:[];
-    if(!steps.length){addBubble("No safe supported action plan was created. Nothing was run.","bot");updateTrackedTask(trackedTaskId,"failed","No safe supported action plan was returned.",0);mood("idle","no safe plan");return}
+    if(!steps.length){
+      addBubble("No safe supported action plan was created. Nothing was run.","bot");
+      updateTrackedTask(trackedTaskId,"failed","No safe supported action plan was returned.",0);
+      mood("idle","no safe plan");return;
+    }
     const labels=steps.map(function(step,index){
       if(step.type==="launch_app") return String(index+1)+". Open "+step.packageName;
       if(step.type==="read_screen") return String(index+1)+". Read visible screen labels locally";
@@ -292,38 +314,47 @@ async function requestPhonePlan(){
       if(step.type==="press_back") return String(index+1)+". Press Android Back";
       return String(index+1)+". Unsupported action";
     });
-    addBubble("Proposed plan: "+data.summary+"\n"+labels.join("\n")+"\nNothing has run yet. Review and approve to continue.","bot");
-    const status=await bridge.getStatus();
-    if(!status.enabled || !status.connected) throw new Error("Enable NAX AI Accessibility in Android Settings first.");
+    addBubble("Proposed plan: "+data.summary+
+      "\nScreen context: "+(data.usedScreenContext?"User-approved screenshot":"Text-only; coordinate taps disabled")+
+      "\n"+labels.join("\n")+"\nNothing has run yet. Review and approve to continue.","bot");
     updateTrackedTask(trackedTaskId,"awaiting_approval","Action plan is ready. Waiting for your approval.",55);
-    const approved=window.confirm("NAX phone plan:\n\n"+data.summary+"\n\n"+labels.join("\n")+"\n\nRun these actions now?");
-    if(!approved){addBubble("Plan cancelled. No device action was run.","bot");updateTrackedTask(trackedTaskId,"cancelled","You declined the plan. Nothing was run.",0);mood("happy","ready");return}
+    const approved=window.confirm(
+      "NAX phone plan:\n\n"+data.summary+
+      "\n\nScreen context: "+(data.usedScreenContext?"user-approved screenshot":"text-only")+
+      "\n\n"+labels.join("\n")+"\n\nRun these actions now?"
+    );
+    if(!approved){
+      addBubble("Plan cancelled. No device action was run.","bot");
+      updateTrackedTask(trackedTaskId,"cancelled","You declined the plan. Nothing was run.",0);
+      mood("happy","ready");return;
+    }
     updateTrackedTask(trackedTaskId,"running","You approved the plan. Supported steps are running.",65);
     for(let index=0;index<steps.length;index++){
       const step=steps[index];
       if(step.type==="launch_app"){
         await bridge.launchApp({packageName:step.packageName});
         addBubble("Opened "+step.packageName,"bot");
-      } else if(step.type==="read_screen"){
+      }else if(step.type==="read_screen"){
         const screen=await bridge.getVisibleScreenText();
         addBubble("Visible screen text (shown locally only):\n"+(screen.text||"No readable labels found."),"bot");
-      } else if(step.type==="click_text"){
+      }else if(step.type==="click_text"){
         const result=await bridge.clickText({text:step.text});
         if(!result.accepted) throw new Error('Could not activate visible label "'+step.text+'".');
         addBubble('Activated visible label "'+step.text+'".',"bot");
-      } else if(step.type==="tap_normalized"){
+      }else if(step.type==="tap_normalized"){
+        if(!data.usedScreenContext) throw new Error("Coordinate taps require screenshot-grounded planning.");
         const result=await bridge.tapNormalized({x:step.x,y:step.y});
         if(!result.accepted) throw new Error('Could not tap the normalized location for "'+step.target+'".');
         addBubble('Tapped "'+step.target+'" using screen-scaled coordinates.',"bot");
-      } else if(step.type==="type_text"){
+      }else if(step.type==="type_text"){
         const result=await bridge.typeText({text:step.text});
         if(!result.accepted) throw new Error("No safe, focused, non-password input field was found.");
         addBubble("Entered ordinary text into the focused field. It was not sent.","bot");
-      } else if(step.type==="press_back"){
+      }else if(step.type==="press_back"){
         const result=await bridge.pressBack();
         if(!result.accepted) throw new Error("Android Back action was not accepted.");
         addBubble("Pressed Android Back.","bot");
-      } else {
+      }else{
         throw new Error("Unsupported action stopped the plan.");
       }
     }
