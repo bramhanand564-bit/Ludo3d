@@ -353,3 +353,6 @@ h2 { font-size: 17px; margin-bottom: 0; letter-spacing: -.2px; }
 
 .memory-actions,.backend-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .backend-actions{justify-content:space-between}
+
+.document-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:6px}
+#file-vault-section .task-list-card{display:flex;flex-direction:column;gap:6px}

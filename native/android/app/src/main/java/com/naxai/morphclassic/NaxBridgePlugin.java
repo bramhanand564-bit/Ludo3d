@@ -310,6 +310,57 @@ public class NaxBridgePlugin extends Plugin {
         } catch(Exception error) { call.reject("Could not clear encrypted task records.",error); }
     }
 
+    @PluginMethod public void saveTextDocument(PluginCall call) {
+        String name=call.getString("name");
+        String mimeType=call.getString("mimeType","text/plain");
+        String content=call.getString("content");
+        try {
+            if(memoryDb==null) memoryDb=new NaxMemoryDatabase(getContext());
+            String id=memoryDb.saveDocument(name,mimeType,content);
+            JSObject result=new JSObject(); result.put("id",id); result.put("encrypted",true); call.resolve(result);
+        } catch(Exception error) { call.reject("Could not save encrypted text document.",error); }
+    }
+
+    @PluginMethod public void listTextDocuments(PluginCall call) {
+        try {
+            if(memoryDb==null) memoryDb=new NaxMemoryDatabase(getContext());
+            List<NaxMemoryDatabase.DocumentItem> items=memoryDb.listDocuments(call.getInt("limit",50));
+            JSArray array=new JSArray();
+            for(NaxMemoryDatabase.DocumentItem item:items) {
+                JSObject row=new JSObject(); row.put("id",item.id); row.put("name",item.name);
+                row.put("mimeType",item.mimeType); row.put("createdAt",item.createdAt); array.put(row);
+            }
+            JSObject result=new JSObject(); result.put("items",array); call.resolve(result);
+        } catch(Exception error) { call.reject("Could not read encrypted document list.",error); }
+    }
+
+    @PluginMethod public void readTextDocument(PluginCall call) {
+        String id=call.getString("id");
+        if(id==null || !id.matches("[A-Fa-f0-9-]{36}")) { call.reject("A valid document ID is required."); return; }
+        try {
+            if(memoryDb==null) memoryDb=new NaxMemoryDatabase(getContext());
+            String content=memoryDb.readDocument(id);
+            if(content==null) { call.reject("Document was not found."); return; }
+            JSObject result=new JSObject(); result.put("content",content); call.resolve(result);
+        } catch(Exception error) { call.reject("Could not decrypt document.",error); }
+    }
+
+    @PluginMethod public void deleteTextDocument(PluginCall call) {
+        String id=call.getString("id");
+        if(id==null || !id.matches("[A-Fa-f0-9-]{36}")) { call.reject("A valid document ID is required."); return; }
+        try {
+            if(memoryDb==null) memoryDb=new NaxMemoryDatabase(getContext());
+            JSObject result=new JSObject(); result.put("deleted",memoryDb.deleteDocument(id)); call.resolve(result);
+        } catch(Exception error) { call.reject("Could not delete document.",error); }
+    }
+
+    @PluginMethod public void clearTextDocuments(PluginCall call) {
+        try {
+            if(memoryDb==null) memoryDb=new NaxMemoryDatabase(getContext());
+            JSObject result=new JSObject(); result.put("deletedCount",memoryDb.clearDocuments()); call.resolve(result);
+        } catch(Exception error) { call.reject("Could not clear document vault.",error); }
+    }
+
     @PluginMethod public void setSecureSecret(PluginCall call) {
         String name=call.getString("name");
         String value=call.getString("value");

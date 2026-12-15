@@ -11,12 +11,63 @@ function toast(message){toastNode.textContent=message;toastNode.classList.add("s
 function mood(value,label){bot.dataset.mood=value;if(label)document.getElementById("bot-state-label").textContent="MORPHCLASSIC · "+label.toUpperCase()}
 function setForm(form,announce){if(!names[form])form="classic";bot.dataset.form=form;put("nax-form",form);document.getElementById("form-caption").textContent=captions[form];document.getElementById("settings-form-name").textContent=names[form];document.getElementById("selected-form-label").textContent="Selected: "+names[form];document.querySelectorAll(".shape-choice").forEach(function(b){b.classList.toggle("selected",b.dataset.form===form)});if(announce)toast(names[form]+" activated")}
 function setTheme(theme,announce){if(["neo","purple","cyan","sunset","light"].indexOf(theme)<0)theme="neo";root.dataset.theme=theme;put("nax-theme",theme);document.querySelectorAll(".theme-option").forEach(function(b){b.classList.toggle("selected",b.dataset.theme===theme)});if(announce)toast("Theme changed")}
-function navigate(name){const target=document.getElementById("screen-"+name);if(!target)return;document.querySelectorAll(".screen").forEach(function(s){s.classList.remove("active")});target.classList.add("active");document.querySelectorAll(".nav-item").forEach(function(b){b.classList.toggle("active",b.dataset.screen===name)});if(name==="more"){refreshMemories();renderReminders();}window.scrollTo({top:0,behavior:"smooth"})}
+function navigate(name){const target=document.getElementById("screen-"+name);if(!target)return;document.querySelectorAll(".screen").forEach(function(s){s.classList.remove("active")});target.classList.add("active");document.querySelectorAll(".nav-item").forEach(function(b){b.classList.toggle("active",b.dataset.screen===name)});if(name==="more"){refreshMemories();renderReminders();refreshDocuments();}window.scrollTo({top:0,behavior:"smooth"})}
 function openMorph(){modal.classList.remove("hidden")}
 function closeMorph(){modal.classList.add("hidden")}
 function addBubble(text,type){const row=document.createElement("div");row.className="chat-row "+(type==="user"?"user-row":"bot-row");const avatar=document.createElement("span");avatar.className="chat-avatar";avatar.textContent=type==="user"?"You":"N";const bubble=document.createElement("div");bubble.className="bubble "+(type==="user"?"user-bubble":"bot-bubble");bubble.textContent=text;const time=document.createElement("span");time.className="bubble-time";time.textContent="Just now";bubble.appendChild(time);row.appendChild(avatar);row.appendChild(bubble);chatMessages.appendChild(row);chatMessages.scrollTop=chatMessages.scrollHeight}
+async function savePendingFileToVault(){
+  if(!pendingFile){toast("Select a supported text file first");return}
+  const bridge=nativeBridge();
+  if(!bridge||!bridge.saveTextDocument){toast("Encrypted document vault requires the Android app");return}
+  try{
+    await bridge.saveTextDocument({name:pendingFile.name,mimeType:pendingFile.mimeType||"text/plain",content:pendingFile.content});
+    toast("Saved "+pendingFile.name+" to the encrypted vault");
+    await refreshDocuments();
+  }catch(error){toast(error.message||"Could not save document")}
+}
+async function refreshDocuments(){
+  const list=document.getElementById("document-list");if(!list)return;
+  const bridge=nativeBridge();
+  if(!bridge||!bridge.listTextDocuments){list.textContent="Encrypted document vault is available in the native Android app.";return}
+  try{
+    const result=await bridge.listTextDocuments({limit:100});list.replaceChildren();
+    const items=result.items||[];
+    if(!items.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No encrypted text documents saved yet.";list.appendChild(empty);return}
+    items.forEach(function(item){
+      const card=document.createElement("article");card.className="task-list-card";
+      const title=document.createElement("strong");title.textContent=item.name;
+      const meta=document.createElement("small");meta.textContent=item.mimeType+" · "+new Date(item.createdAt).toLocaleString();
+      const actions=document.createElement("div");actions.className="document-actions";
+      const attach=document.createElement("button");attach.type="button";attach.className="text-button";attach.dataset.action="document-attach";attach.dataset.documentId=item.id;attach.textContent="Attach to chat";
+      const del=document.createElement("button");del.type="button";del.className="text-button";del.dataset.action="document-delete";del.dataset.documentId=item.id;del.textContent="Delete";
+      actions.append(attach,del);card.append(title,meta,actions);list.appendChild(card);
+    });
+  }catch(error){list.textContent="Could not load documents: "+(error.message||"unknown error")}
+}
+async function attachStoredDocument(id){
+  const bridge=nativeBridge();if(!bridge||!bridge.readTextDocument)return;
+  try{
+    const result=await bridge.readTextDocument({id});
+    const items=await bridge.listTextDocuments({limit:100});
+    const item=(items.items||[]).find(function(doc){return doc.id===id});
+    pendingFile={name:item?item.name:"Saved document.txt",content:result.content,mimeType:item?item.mimeType:"text/plain"};
+    navigate("chat");
+    const status=document.getElementById("file-status");if(status)status.textContent="Attached from encrypted vault: "+pendingFile.name+". Press Send to share with your configured AI provider.";
+    toast("Document attached to chat. Not sent yet.");
+  }catch(error){toast(error.message||"Could not open document")}
+}
+async function deleteStoredDocument(id){
+  const bridge=nativeBridge();if(!bridge||!id)return;
+  if(!window.confirm("Delete this document from the encrypted vault?"))return;
+  try{await bridge.deleteTextDocument({id});await refreshDocuments();toast("Document deleted")}catch(error){toast(error.message||"Could not delete document")}
+}
+async function clearDocumentVault(){
+  const bridge=nativeBridge();if(!bridge||!bridge.clearTextDocuments){toast("Clear document vault requires Android app");return}
+  if(!window.confirm("Permanently delete every document from the encrypted vault?"))return;
+  try{const result=await bridge.clearTextDocuments();await refreshDocuments();toast("Deleted "+result.deletedCount+" documents")}catch(error){toast(error.message||"Could not clear document vault")}
+}
 function openFilePicker(){const picker=document.getElementById("nax-file-input");if(picker)picker.click()}
-async function readSelectedFile(file){const status=document.getElementById("file-status");if(!file)return;const allowed=/\\.(txt|md|csv|json|log|xml)$/i;if(!allowed.test(file.name)){if(status)status.textContent="Unsupported file type. Choose TXT, Markdown, CSV, JSON, LOG or XML.";return}if(file.size>128*1024){if(status)status.textContent="File is too large. Maximum size is 128 KB.";return}try{const content=await file.text();if(content.length>8500){if(status)status.textContent="Text exceeds the 8,500-character limit. Select a smaller excerpt.";return}pendingFile={name:file.name,content:content};if(status)status.textContent="Attached: "+file.name+" · "+file.size+" bytes. Press Send to share it with your configured AI provider, or select another file.";toast("File attached. It has not been sent yet.")}catch(error){if(status)status.textContent="Could not read this file: "+(error.message||"unknown error")}}
+async function readSelectedFile(file){const status=document.getElementById("file-status");if(!file)return;const allowed=/\\.(txt|md|csv|json|log|xml)$/i;if(!allowed.test(file.name)){if(status)status.textContent="Unsupported file type. Choose TXT, Markdown, CSV, JSON, LOG or XML.";return}if(file.size>128*1024){if(status)status.textContent="File is too large. Maximum size is 128 KB.";return}try{const content=await file.text();if(content.length>8500){if(status)status.textContent="Text exceeds the 8,500-character limit. Select a smaller excerpt.";return}pendingFile={name:file.name,content:content,mimeType:file.type||"text/plain"};if(status)status.textContent="Attached: "+file.name+" · "+file.size+" bytes. Press Send to share it with your configured AI provider, or select another file.";toast("File attached. It has not been sent yet.")}catch(error){if(status)status.textContent="Could not read this file: "+(error.message||"unknown error")}}
 function backendUrl(){return get("nax-backend-url","").trim().replace(/\/+$/,"")}
 async function getBackendToken(){
   const bridge=nativeBridge();
@@ -232,7 +283,7 @@ async function runResearch(){const query=window.prompt("What should NAX research
 function startTask(name){setForm(taskForms[name]||"classic",false);if(name==="Research"){runResearch();return}const trackedTaskId=createTrackedTask(name,"Sending this request to the connected AI for a plan. No external action has run.");navigate("chat");sendChat("Help me with this task: "+name+". First create a plan and list the permissions or approvals needed. Do not claim you performed actions unless they were actually completed.",trackedTaskId)}
 function info(title,copy){const overlay=document.createElement("div");overlay.className="info-dialog";overlay.innerHTML='<div class="info-box" role="dialog" aria-modal="true"><h3></h3><p></p><button type="button">Close</button></div>';overlay.querySelector("h3").textContent=title;overlay.querySelector("p").textContent=copy;overlay.querySelector("button").addEventListener("click",function(){overlay.remove()});overlay.addEventListener("click",function(e){if(e.target===overlay)overlay.remove()});document.body.appendChild(overlay)}
 function speak(){if(!("speechSynthesis" in window)){toast("Speech output not supported");return}window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance("Hello! I am NAX, your personal AI companion.");u.rate=.92;u.pitch=1.02;u.onstart=function(){mood("speaking","speaking")};u.onend=function(){mood("happy","ready")};window.speechSynthesis.speak(u)}
-document.addEventListener("click",function(event){const b=event.target.closest("[data-action]");if(!b)return;const a=b.dataset.action;if(a==="navigate")navigate(b.dataset.screen);if(a==="morph-open")openMorph();if(a==="modal-close")closeMorph();if(a==="choose-form"){setForm(b.dataset.form,true);mood("happy","ready")}if(a==="theme")setTheme(b.dataset.theme,true);if(a==="quick-task")startTask(b.dataset.task);if(a==="speak")speak();if(a==="chat-suggestion"){navigate("chat");sendChat(b.dataset.text)}if(a==="clear-tasks")clearTaskHistory();if(a==="info")info(b.dataset.title,b.dataset.copy);if(a==="file-open")openFilePicker();if(a==="configure-backend")openBackendConfig();if(a==="backend-close")closeBackendConfig();if(a==="backend-save")saveBackendConfig();if(a==="backend-disconnect")disconnectBackend();if(a==="accessibility-setup")setupAccessibility();if(a==="voice-input")startVoiceInput();if(a==="memory-save")saveEncryptedMemory();if(a==="reminder-schedule")scheduleNativeReminder();if(a==="reminder-cancel")cancelNativeReminder(b.dataset.reminderId);if(a==="memory-refresh")refreshMemories();if(a==="memory-clear-all")clearAllMemories();if(a==="memory-delete")deleteEncryptedMemory(b.dataset.memoryId);if(a==="read-screen")readVisibleScreen();if(a==="phone-plan")requestPhonePlan();if(a==="analyze-screen")analyzeCurrentScreen();if(a==="clear-chat")clearEncryptedChat()});
+document.addEventListener("click",function(event){const b=event.target.closest("[data-action]");if(!b)return;const a=b.dataset.action;if(a==="navigate")navigate(b.dataset.screen);if(a==="morph-open")openMorph();if(a==="modal-close")closeMorph();if(a==="choose-form"){setForm(b.dataset.form,true);mood("happy","ready")}if(a==="theme")setTheme(b.dataset.theme,true);if(a==="quick-task")startTask(b.dataset.task);if(a==="speak")speak();if(a==="chat-suggestion"){navigate("chat");sendChat(b.dataset.text)}if(a==="clear-tasks")clearTaskHistory();if(a==="info")info(b.dataset.title,b.dataset.copy);if(a==="file-open")openFilePicker();if(a==="file-save-vault")savePendingFileToVault();if(a==="documents-refresh")refreshDocuments();if(a==="documents-clear")clearDocumentVault();if(a==="document-attach")attachStoredDocument(b.dataset.documentId);if(a==="document-delete")deleteStoredDocument(b.dataset.documentId);if(a==="configure-backend")openBackendConfig();if(a==="backend-close")closeBackendConfig();if(a==="backend-save")saveBackendConfig();if(a==="backend-disconnect")disconnectBackend();if(a==="accessibility-setup")setupAccessibility();if(a==="voice-input")startVoiceInput();if(a==="memory-save")saveEncryptedMemory();if(a==="reminder-schedule")scheduleNativeReminder();if(a==="reminder-cancel")cancelNativeReminder(b.dataset.reminderId);if(a==="memory-refresh")refreshMemories();if(a==="memory-clear-all")clearAllMemories();if(a==="memory-delete")deleteEncryptedMemory(b.dataset.memoryId);if(a==="read-screen")readVisibleScreen();if(a==="phone-plan")requestPhonePlan();if(a==="analyze-screen")analyzeCurrentScreen();if(a==="clear-chat")clearEncryptedChat()});
 document.getElementById("chat-form").addEventListener("submit",function(e){e.preventDefault();sendChat(document.getElementById("chat-input").value)});document.getElementById("nax-file-input").addEventListener("change",function(e){readSelectedFile(e.target.files&&e.target.files[0]);e.target.value="";});
 bot.addEventListener("click",openMorph);modal.addEventListener("click",function(e){if(e.target===modal)closeMorph()});backendModal.addEventListener("click",function(e){if(e.target===backendModal)closeBackendConfig()});document.addEventListener("keydown",function(e){if(e.key==="Escape"){closeMorph();closeBackendConfig()}});
 document.getElementById("today-label").textContent=new Intl.DateTimeFormat(undefined,{weekday:"short",month:"short",day:"numeric"}).format(new Date()).toUpperCase();document.getElementById("memory-use-ai").checked=get("nax-memory-ai","false")==="true";document.getElementById("memory-use-ai").addEventListener("change",function(event){put("nax-memory-ai",event.target.checked?"true":"false");toast(event.target.checked?"Saved memory sharing enabled":"Saved memory sharing disabled")});

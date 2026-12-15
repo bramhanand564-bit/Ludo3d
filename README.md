@@ -10,6 +10,7 @@ NAX AI is being developed as a real Android personal assistant, not a static moc
 - Local encrypted memory, chat history and task history using SQLite and Android Keystore AES-GCM; chat history is capped at the newest 200 messages and task history at the newest 100 records.
 - User-scheduled one-time and periodic reminders (15 minutes minimum interval) using Android WorkManager and a visible notification, subject to Android's battery and notification policy.
 - User-selected TXT, Markdown, CSV, JSON, LOG and XML attachments, read locally and sent only after the user presses Send; files are limited to 128 KB and 8,500 text characters.
+- Encrypted local text-document vault with list, reopen/attach, per-document deletion and clear-all. The newest 100 supported documents are stored in the Android Keystore-backed AES-GCM vault.
 - User-confirmed screen capture through Android Accessibility on Android 11+ and a Gemini/OpenAI-compatible vision endpoint. Screenshots are only captured after an explicit in-app confirmation and are not saved by NAX.
 - A validated phone-action planning endpoint plus an app-side review/approval step. Current supported actions are limited to allowlisted app launch, local visible-label reading, text-label clicks and Back; consequential labels and risky actions are rejected.
 - XML-based Android manifest patching instead of brittle text substitutions.

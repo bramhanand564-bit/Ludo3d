@@ -107,6 +107,7 @@
           </form>
           <input id="nax-file-input" type="file" accept=".txt,.md,.csv,.json,.log,.xml" hidden>
           <p id="file-status" class="muted file-status" aria-live="polite">Attach a small text, Markdown, CSV, JSON or log file. It is sent only when you press Send.</p>
+          <button class="text-button" type="button" data-action="file-save-vault">Save selected file to encrypted vault</button>
         </div>
         <div class="suggestion-row"><button type="button" data-action="analyze-screen">Understand screen</button><button type="button" data-action="phone-plan">Plan phone actions</button><button type="button" data-action="chat-suggestion" data-text="Help me make a plan">Make a plan</button><button type="button" data-action="chat-suggestion" data-text="Give me ideas for a project">Give me ideas</button><button type="button" data-action="chat-suggestion" data-text="Summarize this topic">Summarize</button></div>
         <div class="notice-card"><span>ⓘ</span><p>Connect your secure NAX backend in More to use a live AI model. Voice input requires microphone permission.</p></div>
@@ -147,6 +148,11 @@
             <button class="theme-option" type="button" data-action="theme" data-theme="sunset"><i class="swatch sunset"></i><span>Sunset</span></button>
             <button class="theme-option" type="button" data-action="theme" data-theme="light"><i class="swatch light"></i><span>Minimal Light</span></button>
           </div>
+        </section>
+        <section class="section-block" id="file-vault-section">
+          <div class="section-heading"><div><p class="eyebrow">LOCAL DOCUMENTS</p><h2>Encrypted file vault</h2></div><div class="memory-actions"><button class="text-button" type="button" data-action="documents-refresh">Refresh</button><button class="text-button" type="button" data-action="documents-clear">Clear all</button></div></div>
+          <p class="muted">Save supported text documents you select from your phone. Contents are encrypted on this device and are not uploaded unless you attach them to an AI chat.</p>
+          <div id="document-list" class="task-list"><p class="muted">No documents loaded. Attach a supported text file in Chat and save it here.</p></div>
         </section>
         <section class="section-block" id="memory-section">
           <div class="section-heading"><div><p class="eyebrow">ON-DEVICE MEMORY</p><h2>Memory vault</h2></div><div class="memory-actions"><button class="text-button" type="button" data-action="memory-refresh">Refresh</button><button class="text-button" type="button" data-action="memory-clear-all">Clear all</button></div></div>

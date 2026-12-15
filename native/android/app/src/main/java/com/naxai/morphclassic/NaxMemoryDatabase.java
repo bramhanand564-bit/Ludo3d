@@ -31,7 +31,7 @@ public class NaxMemoryDatabase extends SQLiteOpenHelper {
             this.id=id; this.content=content; this.createdAt=createdAt;
         }
     }
-    public NaxMemoryDatabase(Context context) { super(context, DB_NAME, null, 4); }
+    public NaxMemoryDatabase(Context context) { super(context, DB_NAME, null, 5); }
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE memories (id TEXT PRIMARY KEY, iv BLOB NOT NULL, ciphertext BLOB NOT NULL, created_at INTEGER NOT NULL)");
         db.execSQL("CREATE INDEX memories_created_at_idx ON memories(created_at DESC)");
@@ -40,6 +40,8 @@ public class NaxMemoryDatabase extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE secure_secrets (name TEXT PRIMARY KEY, iv BLOB NOT NULL, ciphertext BLOB NOT NULL, updated_at INTEGER NOT NULL)");
         db.execSQL("CREATE TABLE task_records (id TEXT PRIMARY KEY, iv BLOB NOT NULL, ciphertext BLOB NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)");
         db.execSQL("CREATE INDEX task_records_updated_at_idx ON task_records(updated_at DESC)");
+        db.execSQL("CREATE TABLE documents (id TEXT PRIMARY KEY, name TEXT NOT NULL, mime_type TEXT NOT NULL, iv BLOB NOT NULL, ciphertext BLOB NOT NULL, created_at INTEGER NOT NULL)");
+        db.execSQL("CREATE INDEX documents_created_at_idx ON documents(created_at DESC)");
     }
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
         if (oldVersion < 2) {
@@ -52,6 +54,10 @@ public class NaxMemoryDatabase extends SQLiteOpenHelper {
         if (oldVersion < 4) {
             db.execSQL("CREATE TABLE IF NOT EXISTS task_records (id TEXT PRIMARY KEY, iv BLOB NOT NULL, ciphertext BLOB NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)");
             db.execSQL("CREATE INDEX IF NOT EXISTS task_records_updated_at_idx ON task_records(updated_at DESC)");
+        }
+        if (oldVersion < 5) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS documents (id TEXT PRIMARY KEY, name TEXT NOT NULL, mime_type TEXT NOT NULL, iv BLOB NOT NULL, ciphertext BLOB NOT NULL, created_at INTEGER NOT NULL)");
+            db.execSQL("CREATE INDEX IF NOT EXISTS documents_created_at_idx ON documents(created_at DESC)");
         }
     }
     public synchronized String save(String content) throws Exception {
@@ -121,6 +127,66 @@ public class NaxMemoryDatabase extends SQLiteOpenHelper {
     }
     public synchronized void clearTaskRecords() {
         getWritableDatabase().delete("task_records",null,null);
+    }
+
+    public static final class DocumentItem {
+        public final String id,name,mimeType;
+        public final long createdAt;
+        DocumentItem(String id,String name,String mimeType,long createdAt) {
+            this.id=id; this.name=name; this.mimeType=mimeType; this.createdAt=createdAt;
+        }
+    }
+
+    public synchronized String saveDocument(String name,String mimeType,String content) throws Exception {
+        if(name==null || name.trim().isEmpty() || name.length()>255
+            || mimeType==null || mimeType.length()>120
+            || content==null || content.length()>8500) {
+            throw new IllegalArgumentException("Document metadata or text content is invalid.");
+        }
+        String id=UUID.randomUUID().toString();
+        Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.ENCRYPT_MODE,getKey());
+        byte[] encrypted=cipher.doFinal(content.getBytes(StandardCharsets.UTF_8));
+        ContentValues values=new ContentValues();
+        values.put("id",id); values.put("name",name.trim());
+        values.put("mime_type",mimeType); values.put("iv",cipher.getIV());
+        values.put("ciphertext",encrypted); values.put("created_at",System.currentTimeMillis());
+        SQLiteDatabase database=getWritableDatabase();
+        database.insertOrThrow("documents",null,values);
+        database.execSQL("DELETE FROM documents WHERE id NOT IN (SELECT id FROM documents ORDER BY created_at DESC LIMIT 100)");
+        return id;
+    }
+
+    public synchronized List<DocumentItem> listDocuments(int requestedLimit) {
+        int limit=Math.max(1,Math.min(requestedLimit,100));
+        List<DocumentItem> result=new ArrayList<>();
+        Cursor cursor=getReadableDatabase().query("documents",
+            new String[]{"id","name","mime_type","created_at"},null,null,null,null,
+            "created_at DESC",String.valueOf(limit));
+        try {
+            while(cursor.moveToNext()) result.add(new DocumentItem(
+                cursor.getString(0),cursor.getString(1),cursor.getString(2),cursor.getLong(3)));
+        } finally { cursor.close(); }
+        return result;
+    }
+
+    public synchronized String readDocument(String id) throws Exception {
+        Cursor cursor=getReadableDatabase().query("documents",
+            new String[]{"iv","ciphertext"},"id=?",new String[]{id},null,null,null,"1");
+        try {
+            if(!cursor.moveToFirst()) return null;
+            Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.DECRYPT_MODE,getKey(),new GCMParameterSpec(128,cursor.getBlob(0)));
+            return new String(cipher.doFinal(cursor.getBlob(1)),StandardCharsets.UTF_8);
+        } finally { cursor.close(); }
+    }
+
+    public synchronized boolean deleteDocument(String id) {
+        return getWritableDatabase().delete("documents","id=?",new String[]{id})>0;
+    }
+
+    public synchronized int clearDocuments() {
+        return getWritableDatabase().delete("documents",null,null);
     }
 
     public synchronized void saveSecret(String name, String value) throws Exception {
