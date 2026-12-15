@@ -170,7 +170,7 @@ public class NaxBridgePlugin extends Plugin {
     }
 
     private void enqueueReminder(PluginCall call, String id, String title, String body, int delayMinutes, int repeatMinutes) {
-        Data input = new Data.Builder().putString("title", title).putString("body", body).build();
+        Data input = new Data.Builder().putString("reminderId", id).build();
         try {
             if(memoryDb==null) memoryDb=new NaxMemoryDatabase(getContext());
             org.json.JSONObject record=new org.json.JSONObject();

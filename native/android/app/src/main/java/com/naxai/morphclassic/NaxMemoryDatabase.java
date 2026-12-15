@@ -218,6 +218,17 @@ public class NaxMemoryDatabase extends SQLiteOpenHelper {
         database.execSQL("DELETE FROM reminder_records WHERE id NOT IN (SELECT id FROM reminder_records ORDER BY updated_at DESC LIMIT 200)");
     }
 
+    public synchronized String readReminderRecord(String id) throws Exception {
+        if(id==null || !id.matches("[A-Za-z0-9._-]{8,100}")) return null;
+        Cursor cursor=getReadableDatabase().query("reminder_records",
+            new String[]{"iv","ciphertext"},"id=?",new String[]{id},null,null,null,"1");
+        try {
+            if(!cursor.moveToFirst()) return null;
+            Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.DECRYPT_MODE,getKey(),new GCMParameterSpec(128,cursor.getBlob(0)));
+            return new String(cipher.doFinal(cursor.getBlob(1)),StandardCharsets.UTF_8);
+        } finally { cursor.close(); }
+    }
     public synchronized List<ReminderItem> listReminderRecords(int requestedLimit) throws Exception {
         int limit=Math.max(1,Math.min(requestedLimit,200));
         List<ReminderItem> result=new ArrayList<>();
