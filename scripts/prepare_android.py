@@ -71,6 +71,22 @@ if "androidx.work:work-runtime" not in app_text:
         1,
     )
 
+# Prefer Google's public Maven Central mirror before central to avoid CI HTTP 429s.
+# Keep google() and the standard central repository as fallbacks.
+mirror = 'maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }'
+for gradle_file in (
+    Path("android/build.gradle"),
+    Path("android/app/build.gradle"),
+    Path("android/settings.gradle"),
+):
+    if gradle_file.exists():
+        gradle_source = gradle_file.read_text(encoding="utf-8")
+        if mirror not in gradle_source and "mavenCentral()" in gradle_source:
+            gradle_source = gradle_source.replace(
+                "mavenCentral()", mirror + "\\n        mavenCentral()"
+            )
+            gradle_file.write_text(gradle_source, encoding="utf-8")
+
 # LiteRT-LM Kotlin runtime. Keep the large model out of the APK.
 root_gradle = Path("android/build.gradle")
 if not root_gradle.exists():
