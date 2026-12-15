@@ -52,15 +52,7 @@ const documentExtractSchema=z.object({
   mimeType:z.string().trim().max(160),
   fileBase64:z.string().min(100).max(7*1024*1024)
 });
-const agentDispatchSchema=z.object({
-  taskId:z.string().regex(/^[A-Za-z0-9._-]{8,100}$/).optional(),
-  agent:z.enum(["creation","research","phone","browser","file","automation","supervisor"]).optional(),
-  goal:z.string().trim().min(3).max(700),
-  documentText:z.string().max(8500).optional(),
-  imageBase64:z.string().min(100).max(7*1024*1024).optional(),
-  mimeType:z.enum(["image/jpeg","image/png"]).optional(),
-  plan:z.array(phoneActionSchema).max(6).optional()
-});
+
 const researchSchema=z.object({query:z.string().trim().min(3).max(500)});
 const visionSchema=z.object({
   prompt:z.string().trim().min(3).max(500),
@@ -89,6 +81,16 @@ const phoneActionSchema=z.discriminatedUnion("type",[
   z.object({type:z.literal("type_text"),text:z.string().max(500)}),
   z.object({type:z.literal("press_back")})
 ]);
+const agentDispatchSchema=z.object({
+  taskId:z.string().regex(/^[A-Za-z0-9._-]{8,100}$/).optional(),
+  agent:z.enum(["creation","research","phone","browser","file","automation","supervisor"]).optional(),
+  goal:z.string().trim().min(3).max(700),
+  documentText:z.string().max(8500).optional(),
+  imageBase64:z.string().min(100).max(7*1024*1024).optional(),
+  mimeType:z.enum(["image/jpeg","image/png"]).optional(),
+  plan:z.array(phoneActionSchema).max(6).optional()
+});
+
 const BLOCKED_PHONE_ACTION_WORDS=[
   "send","pay","payment","transfer","delete","remove","purchase","buy","confirm","submit",
   "post","publish","allow","accept","install","uninstall","reset","sign out","log out"
