@@ -173,3 +173,8 @@ test("document extraction rejects malformed base64",async()=>{
     error=>error.status===400 || error.status===413
   );
 });
+
+test("read-excel-file exposes its Node Buffer reader",()=>{
+  const {readSheet}=require("read-excel-file/node");
+  assert.equal(typeof readSheet,"function");
+});

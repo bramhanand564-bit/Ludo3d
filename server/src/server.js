@@ -254,6 +254,9 @@ async function extractUploadedDocument(fileName,mimeType,base64){
     const {PDFParse}=require("pdf-parse");
     const parser=new PDFParse({data:buffer});
     try{
+      const info=await parser.getInfo();
+      const pageCount=Number(info.total||0);
+      if(pageCount>100) throw Object.assign(new Error("PDF contains more than 100 pages. Split it into smaller files before extraction."),{status:413});
       const result=await parser.getText();
       extracted=String(result.text||"");
     }finally{
@@ -264,9 +267,9 @@ async function extractUploadedDocument(fileName,mimeType,base64){
     const result=await mammoth.extractRawText({buffer});
     extracted=String(result.value||"");
   }else{
-    const readXlsxFile=require("read-excel-file/node");
-    const rows=await readXlsxFile(buffer);
-    extracted=rows.map(row=>row.map(value=>value==null?"":String(value)).join("\t")).join("\n");
+    const {readSheet}=require("read-excel-file/node");
+    const rows=await readSheet(buffer);
+    extracted=rows.slice(0,1000).map(row=>row.slice(0,50).map(value=>value==null?"":String(value)).join("\t")).join("\n");
   }
   extracted=extracted.replace(/\u0000/g,"").trim();
   if(!extracted)
