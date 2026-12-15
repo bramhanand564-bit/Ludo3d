@@ -86,10 +86,10 @@ function validatePhoneActionSteps(steps,screenContextAvailable){
         return {ok:false,error:"This plan contains a consequential action and will not be auto-executed."};
     }
     if(step.type==="tap_normalized"){
-      if(!screenContextAvailable) return {ok:false,error:"Coordinate taps require a screenshot that you explicitly shared with NAX for this plan."};
       const lower=step.target.toLowerCase();
       if(BLOCKED_PHONE_ACTION_WORDS.some(word=>lower.includes(word)))
         return {ok:false,error:"This coordinate plan targets a consequential action and is not allowed."};
+      if(!screenContextAvailable) return {ok:false,error:"Coordinate taps require a screenshot that you explicitly shared with NAX for this plan."};
     }
     if(step.type==="type_text"){
       if(/(password|passcode|pin|otp|one[- ]time code|recovery code|cvv|card number|verification code)/i.test(step.text)
