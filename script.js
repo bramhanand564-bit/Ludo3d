@@ -14,7 +14,51 @@ function setTheme(theme,announce){if(["neo","purple","cyan","sunset","light"].in
 function navigate(name){const target=document.getElementById("screen-"+name);if(!target)return;document.querySelectorAll(".screen").forEach(function(s){s.classList.remove("active")});target.classList.add("active");document.querySelectorAll(".nav-item").forEach(function(b){b.classList.toggle("active",b.dataset.screen===name)});if(name==="more"){refreshMemories();refreshReminders();refreshDocuments();}window.scrollTo({top:0,behavior:"smooth"})}
 function openMorph(){modal.classList.remove("hidden")}
 function closeMorph(){modal.classList.add("hidden")}
-function addBubble(text,type){const row=document.createElement("div");row.className="chat-row "+(type==="user"?"user-row":"bot-row");const avatar=document.createElement("span");avatar.className="chat-avatar";avatar.textContent=type==="user"?"You":"N";const bubble=document.createElement("div");bubble.className="bubble "+(type==="user"?"user-bubble":"bot-bubble");bubble.textContent=text;const time=document.createElement("span");time.className="bubble-time";time.textContent="Just now";bubble.appendChild(time);row.appendChild(avatar);row.appendChild(bubble);chatMessages.appendChild(row);chatMessages.scrollTop=chatMessages.scrollHeight}
+function appendLinkifiedText(container,value){
+  const message=String(value==null?"":value);
+  const pattern=/https:\/\/[^\\s<>"']+/gi;
+  let cursor=0,match;
+  while((match=pattern.exec(message))!==null){
+    const raw=match[0];
+    const clean=raw.replace(/[),.!?;:\\]]+$/,"");
+    if(!clean)continue;
+    container.appendChild(document.createTextNode(message.slice(cursor,match.index)));
+    const link=document.createElement("a");
+    link.className="chat-link";
+    link.href=clean;
+    link.target="_blank";
+    link.rel="noopener noreferrer";
+    link.dataset.naxBrowserUrl=clean;
+    link.textContent=clean;
+    container.appendChild(link);
+    container.appendChild(document.createTextNode(raw.slice(clean.length)));
+    cursor=match.index+raw.length;
+  }
+  container.appendChild(document.createTextNode(message.slice(cursor)));
+}
+async function openBrowserLink(rawUrl){
+  let parsed;
+  try{parsed=new URL(rawUrl)}catch(error){toast("This link is invalid");return}
+  const host=parsed.hostname.toLowerCase();
+  if(parsed.protocol!=="https:"||parsed.username||parsed.password||host==="localhost"||host.endsWith(".localhost")||host.endsWith(".local")||/^\\d+\\.\\d+\\.\\d+\\.\\d+$/.test(host)){
+    toast("NAX opens public HTTPS links only");return
+  }
+  const bridge=nativeBridge();
+  try{
+    if(bridge&&bridge.openUrl){await bridge.openUrl({url:parsed.toString()});return}
+    window.open(parsed.toString(),"_blank","noopener,noreferrer");
+  }catch(error){toast(error.message||"Could not open this link")}
+}
+function addBubble(text,type){
+  const row=document.createElement("div");
+  row.className="chat-row "+(type==="user"?"user-row":"bot-row");
+  const avatar=document.createElement("span");avatar.className="chat-avatar";avatar.textContent=type==="user"?"You":"N";
+  const bubble=document.createElement("div");bubble.className="bubble "+(type==="user"?"user-bubble":"bot-bubble");
+  appendLinkifiedText(bubble,text);
+  const time=document.createElement("span");time.className="bubble-time";time.textContent="Just now";
+  bubble.appendChild(time);row.appendChild(avatar);row.appendChild(bubble);chatMessages.appendChild(row);
+  chatMessages.scrollTop=chatMessages.scrollHeight;
+}
 async function savePendingFileToVault(){
   if(!pendingFile){toast("Select a supported text file first");return}
   const bridge=nativeBridge();
@@ -430,7 +474,7 @@ async function runResearch(){const query=window.prompt("What should NAX research
 function startTask(name){setForm(taskForms[name]||"classic",false);if(name==="Research"){runResearch();return}const trackedTaskId=createTrackedTask(name,"Sending this request to the connected AI for a plan. No external action has run.");navigate("chat");sendChat("Help me with this task: "+name+". First create a plan and list the permissions or approvals needed. Do not claim you performed actions unless they were actually completed.",trackedTaskId)}
 function info(title,copy){const overlay=document.createElement("div");overlay.className="info-dialog";overlay.innerHTML='<div class="info-box" role="dialog" aria-modal="true"><h3></h3><p></p><button type="button">Close</button></div>';overlay.querySelector("h3").textContent=title;overlay.querySelector("p").textContent=copy;overlay.querySelector("button").addEventListener("click",function(){overlay.remove()});overlay.addEventListener("click",function(e){if(e.target===overlay)overlay.remove()});document.body.appendChild(overlay)}
 function speak(){if(!("speechSynthesis" in window)){toast("Speech output not supported");return}window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance("Hello! I am NAX, your personal AI companion.");u.rate=.92;u.pitch=1.02;u.onstart=function(){mood("speaking","speaking")};u.onend=function(){mood("happy","ready")};window.speechSynthesis.speak(u)}
-document.addEventListener("click",function(event){const b=event.target.closest("[data-action]");if(!b)return;const a=b.dataset.action;if(a==="navigate")navigate(b.dataset.screen);if(a==="morph-open")openMorph();if(a==="modal-close")closeMorph();if(a==="choose-form"){setForm(b.dataset.form,true);mood("happy","ready")}if(a==="theme")setTheme(b.dataset.theme,true);if(a==="quick-task")startTask(b.dataset.task);if(a==="speak")speak();if(a==="chat-suggestion"){navigate("chat");sendChat(b.dataset.text)}if(a==="clear-tasks")clearTaskHistory();if(a==="info")info(b.dataset.title,b.dataset.copy);if(a==="file-open")openFilePicker();if(a==="file-save-vault")savePendingFileToVault();if(a==="documents-refresh")refreshDocuments();if(a==="documents-clear")clearDocumentVault();if(a==="document-attach")attachStoredDocument(b.dataset.documentId);if(a==="document-delete")deleteStoredDocument(b.dataset.documentId);if(a==="configure-backend")openBackendConfig();if(a==="backend-close")closeBackendConfig();if(a==="backend-save")saveBackendConfig();if(a==="backend-disconnect")disconnectBackend();if(a==="accessibility-setup")setupAccessibility();if(a==="voice-input")startVoiceInput();if(a==="memory-save")saveEncryptedMemory();if(a==="reminder-schedule")scheduleNativeReminder();if(a==="reminder-cancel")cancelNativeReminder(b.dataset.reminderId);if(a==="memory-refresh")refreshMemories();if(a==="memory-clear-all")clearAllMemories();if(a==="memory-delete")deleteEncryptedMemory(b.dataset.memoryId);if(a==="read-screen")readVisibleScreen();if(a==="phone-plan")requestPhonePlan();if(a==="analyze-screen")analyzeCurrentScreen();if(a==="clear-chat")clearEncryptedChat()});
+document.addEventListener("click",function(event){const link=event.target.closest("a[data-nax-browser-url]");if(link){event.preventDefault();openBrowserLink(link.dataset.naxBrowserUrl);return}const b=event.target.closest("[data-action]");if(!b)return;const a=b.dataset.action;if(a==="navigate")navigate(b.dataset.screen);if(a==="morph-open")openMorph();if(a==="modal-close")closeMorph();if(a==="choose-form"){setForm(b.dataset.form,true);mood("happy","ready")}if(a==="theme")setTheme(b.dataset.theme,true);if(a==="quick-task")startTask(b.dataset.task);if(a==="speak")speak();if(a==="chat-suggestion"){navigate("chat");sendChat(b.dataset.text)}if(a==="clear-tasks")clearTaskHistory();if(a==="info")info(b.dataset.title,b.dataset.copy);if(a==="file-open")openFilePicker();if(a==="file-save-vault")savePendingFileToVault();if(a==="documents-refresh")refreshDocuments();if(a==="documents-clear")clearDocumentVault();if(a==="document-attach")attachStoredDocument(b.dataset.documentId);if(a==="document-delete")deleteStoredDocument(b.dataset.documentId);if(a==="configure-backend")openBackendConfig();if(a==="backend-close")closeBackendConfig();if(a==="backend-save")saveBackendConfig();if(a==="backend-disconnect")disconnectBackend();if(a==="accessibility-setup")setupAccessibility();if(a==="voice-input")startVoiceInput();if(a==="memory-save")saveEncryptedMemory();if(a==="reminder-schedule")scheduleNativeReminder();if(a==="reminder-cancel")cancelNativeReminder(b.dataset.reminderId);if(a==="memory-refresh")refreshMemories();if(a==="memory-clear-all")clearAllMemories();if(a==="memory-delete")deleteEncryptedMemory(b.dataset.memoryId);if(a==="read-screen")readVisibleScreen();if(a==="phone-plan")requestPhonePlan();if(a==="analyze-screen")analyzeCurrentScreen();if(a==="clear-chat")clearEncryptedChat()});
 document.getElementById("chat-form").addEventListener("submit",function(e){e.preventDefault();sendChat(document.getElementById("chat-input").value)});document.getElementById("nax-file-input").addEventListener("change",function(e){readSelectedFile(e.target.files&&e.target.files[0]);e.target.value="";});
 bot.addEventListener("click",openMorph);modal.addEventListener("click",function(e){if(e.target===modal)closeMorph()});backendModal.addEventListener("click",function(e){if(e.target===backendModal)closeBackendConfig()});document.addEventListener("keydown",function(e){if(e.key==="Escape"){closeMorph();closeBackendConfig()}});
 document.getElementById("today-label").textContent=new Intl.DateTimeFormat(undefined,{weekday:"short",month:"short",day:"numeric"}).format(new Date()).toUpperCase();document.getElementById("memory-use-ai").checked=get("nax-memory-ai","false")==="true";document.getElementById("memory-use-ai").addEventListener("change",function(event){put("nax-memory-ai",event.target.checked?"true":"false");toast(event.target.checked?"Saved memory sharing enabled":"Saved memory sharing disabled")});
