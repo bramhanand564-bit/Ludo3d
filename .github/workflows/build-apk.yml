@@ -27,6 +27,17 @@ jobs:
         with:
           distribution: "temurin"
           java-version: "17"
+      - name: Validate JavaScript, Python and resource XML
+        run: |
+          node --check script.js
+          node --check server/src/server.js
+          python3 -m py_compile scripts/prepare_android.py
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          ET.parse("native/android/app/src/main/res/xml/nax_accessibility_service.xml")
+          ET.parse("native/android/app/src/main/res/values/strings.xml")
+          print("JavaScript, Python and Android resource XML checks passed.")
+          PY
       - name: Test secure AI backend
         working-directory: server
         run: |

@@ -1,7 +1,7 @@
 const test=require("node:test");
 const assert=require("node:assert/strict");
 process.env.NAX_API_TOKEN="test-nax-token-0123456789-abcdefghijklmnopqrstuvwxyz";
-const {app}=require("../src/server");
+const {app,validatePhoneActionSteps}=require("../src/server");
 
 test("health endpoint reports status without exposing provider credentials",async()=>{
   const server=app.listen(0);
@@ -70,5 +70,40 @@ test("phone plan endpoint rejects malformed normalized tap plans before model ca
       body:JSON.stringify({goal:""})
     });
     assert.equal(response.status,400);
+  }finally{await new Promise(resolve=>server.close(resolve));}
+});
+
+test("phone action validator allows approved low-risk navigation steps",()=>{
+  const result=validatePhoneActionSteps([
+    {type:"launch_app",packageName:"com.android.chrome"},
+    {type:"read_screen"},
+    {type:"tap_normalized",x:500,y:100,target:"Open search"}
+  ]);
+  assert.equal(result.ok,true);
+});
+
+test("phone action validator blocks destructive coordinate targets",()=>{
+  const result=validatePhoneActionSteps([
+    {type:"tap_normalized",x:900,y:900,target:"Confirm delete account"}
+  ]);
+  assert.equal(result.ok,false);
+  assert.match(result.error,/consequential action/i);
+});
+
+test("phone action validator blocks passwords and short numeric codes",()=>{
+  assert.equal(validatePhoneActionSteps([{type:"type_text",text:"my password is secret"}]).ok,false);
+  assert.equal(validatePhoneActionSteps([{type:"type_text",text:"482913"}]).ok,false);
+  assert.equal(validatePhoneActionSteps([{type:"type_text",text:"I love you"}]).ok,true);
+});
+
+test("API client check accepts the correct bearer token",async()=>{
+  const server=app.listen(0);
+  try{
+    const response=await fetch("http://127.0.0.1:"+server.address().port+"/api/v1/client/check",{
+      headers:{"Authorization":"Bearer "+process.env.NAX_API_TOKEN}
+    });
+    const body=await response.json();
+    assert.equal(response.status,200);
+    assert.equal(body.status,"authorized");
   }finally{await new Promise(resolve=>server.close(resolve));}
 });

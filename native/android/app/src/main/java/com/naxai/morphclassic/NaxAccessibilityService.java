@@ -12,6 +12,8 @@ import android.view.Display;
 import java.io.ByteArrayOutputStream;
 import android.os.Build;
 import android.os.Bundle;
+import android.text.InputType;
+import java.util.regex.Pattern;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import java.util.Locale;
@@ -19,6 +21,7 @@ import java.util.Locale;
 public class NaxAccessibilityService extends AccessibilityService {
     private static volatile NaxAccessibilityService instance;
     private static final int MAX_TEXT_CHARS = 3500;
+    private static final Pattern SENSITIVE_FIELD_PATTERN = Pattern.compile("(?i)(password|passcode|pin|otp|one[ _-]?time|verification|security[ _-]?code|recovery|cvv|card[ _-]?(number|expiry))");
 
     @Override protected void onServiceConnected() { super.onServiceConnected(); instance = this; }
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
@@ -123,7 +126,9 @@ public class NaxAccessibilityService extends AccessibilityService {
         AccessibilityNodeInfo root = service.getRootInActiveWindow();
         if (root == null) return false;
         AccessibilityNodeInfo focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
-        if (focused == null || focused.isPassword() || !focused.isEditable()) return false;
+        if (focused == null || isSensitiveNode(focused) || !focused.isEditable()) return false;
+        String trimmed=text.trim();
+        if (trimmed.matches("[0-9]{4,8}") || trimmed.matches("(?s).*([0-9][ -]?){13,19}.*")) return false;
         Bundle arguments = new Bundle();
         arguments.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
         return focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, arguments);
@@ -135,8 +140,31 @@ public class NaxAccessibilityService extends AccessibilityService {
         AccessibilityNodeInfo root = service.getRootInActiveWindow();
         return root != null && findAndClick(root, requestedText.trim().toLowerCase(Locale.ROOT));
     }
+    private static boolean isSensitiveNode(AccessibilityNodeInfo node) {
+        if (node == null || node.isPassword()) return true;
+        int inputType=node.getInputType();
+        int inputClass=inputType & InputType.TYPE_MASK_CLASS;
+        int variation=inputType & InputType.TYPE_MASK_VARIATION;
+        if(inputClass==InputType.TYPE_CLASS_TEXT &&
+            (variation==InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+             variation==InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
+             variation==InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)) return true;
+        if(inputClass==InputType.TYPE_CLASS_NUMBER &&
+            variation==InputType.TYPE_NUMBER_VARIATION_PASSWORD) return true;
+        StringBuilder metadata=new StringBuilder();
+        CharSequence description=node.getContentDescription();
+        if(description!=null) metadata.append(description).append(' ');
+        String viewId=node.getViewIdResourceName();
+        if(viewId!=null) metadata.append(viewId).append(' ');
+        if(Build.VERSION.SDK_INT>=26) {
+            CharSequence hint=node.getHintText();
+            if(hint!=null) metadata.append(hint);
+        }
+        return SENSITIVE_FIELD_PATTERN.matcher(metadata.toString()).find();
+    }
+
     private static void appendNode(AccessibilityNodeInfo node, StringBuilder out) {
-        if (node == null || out.length() >= MAX_TEXT_CHARS || node.isPassword()) return;
+        if (node == null || out.length() >= MAX_TEXT_CHARS || isSensitiveNode(node)) return;
         CharSequence label = node.getText();
         if (label == null || label.length() == 0) label = node.getContentDescription();
         if (label != null && label.length() > 0) {
@@ -149,7 +177,7 @@ public class NaxAccessibilityService extends AccessibilityService {
         }
     }
     private static boolean findAndClick(AccessibilityNodeInfo node, String target) {
-        if (node == null || node.isPassword()) return false;
+        if (node == null || isSensitiveNode(node)) return false;
         CharSequence label = node.getText();
         if (label == null) label = node.getContentDescription();
         if (label != null && label.toString().toLowerCase(Locale.ROOT).contains(target)) {

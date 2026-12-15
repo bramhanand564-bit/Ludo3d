@@ -14,7 +14,7 @@ NAX AI is being developed as a real Android personal assistant, not a static moc
 - User-confirmed screen capture through Android Accessibility on Android 11+ and a Gemini/OpenAI-compatible vision endpoint. Screenshots are only captured after an explicit in-app confirmation and are not saved by NAX.
 - A validated phone-action planning endpoint plus an app-side review/approval step. Current supported actions are limited to allowlisted app launch, local visible-label reading, text-label clicks, screen-scaled normalized taps and Back; consequential labels and risky actions are rejected.
 - XML-based Android manifest patching instead of brittle text substitutions.
-- Backend health/schema tests before the Android build in GitHub Actions.
+- Backend health/schema/action-safety tests plus JavaScript, Python and Android resource XML validation before the APK build in GitHub Actions.
 
 ## Repository structure
 - `index.html`, `style.css`, `script.js`: MorphClassic mobile interface.

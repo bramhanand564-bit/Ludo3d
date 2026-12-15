@@ -68,6 +68,34 @@ const phoneActionSchema=z.discriminatedUnion("type",[
   z.object({type:z.literal("type_text"),text:z.string().max(500)}),
   z.object({type:z.literal("press_back")})
 ]);
+const BLOCKED_PHONE_ACTION_WORDS=[
+  "send","pay","payment","transfer","delete","remove","purchase","buy","confirm","submit",
+  "post","publish","allow","accept","install","uninstall","reset","sign out","log out"
+];
+function validatePhoneActionSteps(steps){
+  for(const step of steps){
+    if(step.type==="launch_app" && !allowedAppPackages.has(step.packageName))
+      return {ok:false,error:"That app is not in the current NAX launch allowlist."};
+    if(step.type==="click_text"){
+      const lower=step.text.toLowerCase();
+      if(BLOCKED_PHONE_ACTION_WORDS.some(word=>lower.includes(word)))
+        return {ok:false,error:"This plan contains a consequential action and will not be auto-executed."};
+    }
+    if(step.type==="tap_normalized"){
+      const lower=step.target.toLowerCase();
+      if(BLOCKED_PHONE_ACTION_WORDS.some(word=>lower.includes(word)))
+        return {ok:false,error:"This coordinate plan targets a consequential action and is not allowed."};
+    }
+    if(step.type==="type_text"){
+      if(/(password|passcode|pin|otp|one[- ]time code|recovery code|cvv|card number|verification code)/i.test(step.text)
+        || /^[0-9]{4,8}$/.test(step.text.trim())
+        || /(?:[0-9][ -]?){13,19}/.test(step.text))
+        return {ok:false,error:"NAX does not type passwords, codes or payment credentials."};
+    }
+  }
+  return {ok:true,error:""};
+}
+
 const chatSchema=z.object({
   messages:z.array(z.object({
     role:z.enum(["user","assistant"]),
@@ -195,24 +223,8 @@ app.post("/api/v1/phone/plan",async(req,res)=>{
       steps:z.array(phoneActionSchema).max(6)
     }).safeParse(JSON.parse(raw.slice(first,last+1)));
     if(!plan.success) return res.status(502).json({error:"AI returned unsupported actions. Nothing was run."});
-    for(const step of plan.data.steps){
-      if(step.type==="launch_app" && !allowedAppPackages.has(step.packageName))
-        return res.status(422).json({error:"That app is not in the current NAX launch allowlist."});
-      if(step.type==="click_text"){
-        const lower=step.text.toLowerCase();
-        const blocked=["send","pay","payment","transfer","delete","remove","purchase","buy","confirm","submit","post","publish","allow","accept","install","uninstall","reset"];
-        if(blocked.some(word=>lower.includes(word)))
-          return res.status(422).json({error:"This plan contains a consequential action and will not be auto-executed."});
-      }
-      if(step.type==="tap_normalized"){
-        const lower=step.target.toLowerCase();
-        const blocked=["send","pay","payment","transfer","delete","remove","purchase","buy","confirm","submit","post","publish","allow","accept","install","uninstall","reset","sign out","log out"];
-        if(blocked.some(word=>lower.includes(word)))
-          return res.status(422).json({error:"This coordinate plan targets a consequential action and is not allowed."});
-      }
-      if(step.type==="type_text" && /(password|passcode|pin|otp|one[- ]time code|recovery code|cvv|card number)/i.test(step.text))
-        return res.status(422).json({error:"NAX does not type passwords, codes or payment credentials."});
-    }
+    const safety=validatePhoneActionSteps(plan.data.steps);
+    if(!safety.ok) return res.status(422).json({error:safety.error});
     return res.json({summary:plan.data.summary,steps:plan.data.steps,requiresApproval:true});
   }catch(error){
     const status=Number(error.status)||(error.name==="TimeoutError"?504:502);
@@ -301,4 +313,4 @@ if(require.main===module){
     console.log("NAX AI backend listening on port "+port+" · provider "+config.provider+" · configured "+config.configured);
   });
 }
-module.exports={app,generateReply,providerConfiguration};
+module.exports={app,generateReply,providerConfiguration,validatePhoneActionSteps};
