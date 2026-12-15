@@ -38,6 +38,15 @@ jobs:
           ET.parse("native/android/app/src/main/res/values/strings.xml")
           print("JavaScript, Python and Android resource XML checks passed.")
           PY
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: nax-gradle-${{ runner.os }}-${{ hashFiles('scripts/prepare_android.py', '.github/workflows/build-apk.yml') }}
+          restore-keys: |
+            nax-gradle-${{ runner.os }}-
       - name: Test secure AI backend
         working-directory: server
         run: |
