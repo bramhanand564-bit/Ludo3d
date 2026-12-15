@@ -146,7 +146,7 @@ public class NaxBridgePlugin extends Plugin {
             androidx.work.PeriodicWorkRequest request = new androidx.work.PeriodicWorkRequest.Builder(
                 NaxReminderWorker.class, repeatMinutes, TimeUnit.MINUTES
             ).setInitialDelay(delayMinutes, TimeUnit.MINUTES).setInputData(input).build();
-            manager.enqueueUniquePeriodicWork("nax-reminder-" + id, ExistingWorkPolicy.REPLACE, request);
+            manager.enqueueUniquePeriodicWork("nax-reminder-" + id, androidx.work.ExistingPeriodicWorkPolicy.REPLACE, request);
         } else {
             OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(NaxReminderWorker.class)
                 .setInitialDelay(delayMinutes, TimeUnit.MINUTES)
