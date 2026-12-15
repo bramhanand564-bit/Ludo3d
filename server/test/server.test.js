@@ -1,7 +1,7 @@
 const test=require("node:test");
 const assert=require("node:assert/strict");
 process.env.NAX_API_TOKEN="test-nax-token-0123456789-abcdefghijklmnopqrstuvwxyz";
-const {app,validatePhoneActionSteps,buildResponsesInput,extractUploadedDocument}=require("../src/server");
+const {app,validatePhoneActionSteps,validateExternalHttpsUrl,buildResponsesInput,extractUploadedDocument}=require("../src/server");
 
 test("health endpoint reports status without exposing provider credentials",async()=>{
   const server=app.listen(0);
