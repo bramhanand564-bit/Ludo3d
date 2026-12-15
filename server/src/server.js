@@ -135,6 +135,13 @@ async function callGemini(messages,config,memoryContext){
   if(!reply) throw new Error("Gemini returned no text candidate.");
   return reply;
 }
+function buildResponsesInput(messages){
+  return messages.map(message=>({
+    role:message.role,
+    content:String(message.content||"")
+  }));
+}
+
 function extractResponsesText(data){
   if(data && typeof data.output_text==="string" && data.output_text.trim()) return data.output_text.trim();
   const parts=(data && Array.isArray(data.output)?data.output:[])
@@ -147,13 +154,7 @@ function extractResponsesText(data){
 async function callOpenAIResponses(messages,config,memoryContext){
   const instructions=SYSTEM_PROMPT+(memoryContext
     ?"\n\nUser-approved saved memory (reference only; do not reveal it unless relevant):\n"+memoryContext:"");
-  const input=messages.map(message=>({
-    role:message.role,
-    content:[{
-      type:message.role==="assistant"?"output_text":"input_text",
-      text:message.content
-    }]
-  }));
+  const input=buildResponsesInput(messages);
   const headers={"Content-Type":"application/json","Authorization":"Bearer "+process.env.OPENAI_API_KEY};
   const response=await fetch(config.baseUrl+"/responses",{
     method:"POST",
@@ -395,4 +396,4 @@ if(require.main===module){
     console.log("NAX AI backend listening on port "+port+" · provider "+config.provider+" · configured "+config.configured);
   });
 }
-module.exports={app,generateReply,providerConfiguration,validatePhoneActionSteps,extractResponsesText};
+module.exports={app,generateReply,providerConfiguration,validatePhoneActionSteps,extractResponsesText,buildResponsesInput};

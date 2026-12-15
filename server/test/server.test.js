@@ -1,7 +1,7 @@
 const test=require("node:test");
 const assert=require("node:assert/strict");
 process.env.NAX_API_TOKEN="test-nax-token-0123456789-abcdefghijklmnopqrstuvwxyz";
-const {app,validatePhoneActionSteps}=require("../src/server");
+const {app,validatePhoneActionSteps,buildResponsesInput}=require("../src/server");
 
 test("health endpoint reports status without exposing provider credentials",async()=>{
   const server=app.listen(0);
@@ -120,4 +120,17 @@ test("Responses output parser joins text output parts",()=>{
 test("Responses output parser handles top-level output_text",()=>{
   const {extractResponsesText}=require("../src/server");
   assert.equal(extractResponsesText({output_text:"  Ready  "}),"Ready");
+});
+
+test("Responses API input preserves user and assistant history as plain text",()=>{
+  const input=buildResponsesInput([
+    {role:"user",content:"First question"},
+    {role:"assistant",content:"First answer"},
+    {role:"user",content:"Follow-up"}
+  ]);
+  assert.deepEqual(input,[
+    {role:"user",content:"First question"},
+    {role:"assistant",content:"First answer"},
+    {role:"user",content:"Follow-up"}
+  ]);
 });
