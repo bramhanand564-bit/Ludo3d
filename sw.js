@@ -29,7 +29,7 @@ self.addEventListener("fetch", function (event) {
   if (requestUrl.origin !== self.location.origin) return;
 
   const isNavigation = request.mode === "navigate";
-  const isAppAsset = /\\.(html|css|js|json|svg)$/i.test(requestUrl.pathname);
+  const isAppAsset = /\.(html|css|js|json|svg)$/i.test(requestUrl.pathname);
   if (!isNavigation && !isAppAsset) return;
 
   event.respondWith(
